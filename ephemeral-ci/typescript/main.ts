@@ -38,22 +38,21 @@ async function main(): Promise<number> {
   console.log(`runtime ${rid}: created (base-small)`);
   try {
     if (demo) {
-      for (const [path, content] of Object.entries(DEMO_PROJECT)) await sandbox.files.write(path, content);
+      for (const [path, content] of Object.entries(DEMO_PROJECT)) await sandbox.file.write(path, content);
     } else {
       await sandbox.runCmd(`git clone --quiet ${repo} app`);
       const co = await sandbox.runCmd(`cd app && git checkout -q ${ref}`);
-      if ((co as { exitCode?: number }).exitCode) throw new Error(`checkout failed: ${co.stderr}`);
+      if (!co.success) throw new Error(`checkout failed (exit ${co.exitCode}): ${co.stderr}`);
     }
     if (demo) {
       const setup = await sandbox.runCmd("cd app && pip install -q -r requirements.txt", { timeout: 180 });
-      if ((setup as { exitCode?: number }).exitCode) throw new Error(`setup failed: ${setup.stderr}`);
+      if (!setup.success) throw new Error(`dependency setup failed (exit ${setup.exitCode}): ${setup.stderr}`);
     }
     console.log(`running tests: ${cmd}`);
     const proc = await sandbox.runCmd(`cd app && ${cmd}`, { timeout: 600 });
-    process.stdout.write(String(proc.stdout ?? "").slice(-4000));
-    const exit = (proc as { exitCode?: number }).exitCode ?? 1;
-    console.log(`elapsed: ${((Date.now() - started) / 1000).toFixed(1)}s, test exit: ${exit}`);
-    return exit;
+    process.stdout.write(proc.stdout.slice(-4000));
+    console.log(`elapsed: ${((Date.now() - started) / 1000).toFixed(1)}s, test exit: ${proc.exitCode}`);
+    return proc.exitCode;
   } finally {
     await sandbox.kill();
     console.log(`runtime ${rid}: destroyed`);

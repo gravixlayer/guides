@@ -2,25 +2,26 @@
 """
 Run OSWorld computer-use evaluations on Gravix Layer — end-to-end harness.
 
-One-key contract: the only secret required is GRAVIXLAYER_API_KEY.
+One-key contract: GRAVIXLAYER_API_KEY is the only infrastructure secret.
 The harness provisions everything else itself, idempotently:
 
-  1. clones upstream OSWorld (pinned commit) into ./_upstream if absent
-  2. copies the Gravix provider into the upstream tree (our original code)
-  3. builds the `osworld` template if it does not yet exist in your project
-  4. runs a task subset with `--provider_name gravix`
-  5. collects scores, per-task recordings, and logs into ../results/
+  1. clones upstream OSWorld into ./_upstream if absent
+  2. installs the Gravix provider (our original code, ../provider/)
+  3. installs the benchmark's Python dependencies (once, marker-cached)
+  4. builds the `osworld` template if your project does not have it
+  5. writes a task-selection meta file and invokes the benchmark's own
+     run.py — scores come from the benchmark's own evaluator
+  6. collects scores, per-task recordings, and trajectories into ../results/
 
 The model under test is a parameter of the benchmark, not of the
-infrastructure: set MODEL_API_KEY for the agent you are evaluating
-(OPENAI_API_KEY / ANTHROPIC_API_KEY are read by OSWorld's own agents).
+infrastructure: OSWorld's agents read OPENAI_API_KEY / ANTHROPIC_API_KEY.
 
 Usage:
     export GRAVIXLAYER_API_KEY=...
-    python main.py                      # smoke subset (3 tasks)
-    python main.py --tasks 10           # larger subset
-    python main.py --domain chrome      # one domain, all tasks
-    python main.py --clean              # tear down provisioned resources
+    python main.py                          # 3-task smoke subset
+    python main.py --tasks 10 --model gpt-4o
+    python main.py --domain chrome
+    python main.py --clean
 """
 from __future__ import annotations
 
@@ -38,24 +39,18 @@ GUIDE_DIR = HERE.parent
 UPSTREAM = HERE / "_upstream"
 PROVIDER_SRC = GUIDE_DIR / "provider"
 RESULTS = GUIDE_DIR / "results"
-
-# Pinned upstream revision — reproducibility requires a fixed benchmark.
 OSWORLD_REPO = "https://github.com/xlang-ai/OSWorld.git"
-OSWORLD_COMMIT = "main"  # pinned to a sha after first verified run; see results/
 
 
 class HarnessError(RuntimeError):
     """A provisioning or execution step failed; message is user-actionable."""
 
 
-def sh(cmd: list[str], cwd: Path | None = None, env: dict | None = None,
-       check: bool = True) -> subprocess.CompletedProcess:
+def sh(cmd: list[str], cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess:
     print(f"+ {' '.join(cmd)}", flush=True)
-    proc = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True)
+    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
     if check and proc.returncode != 0:
-        raise HarnessError(
-            f"command failed ({proc.returncode}): {' '.join(cmd)}\n{proc.stderr[-2000:]}"
-        )
+        raise HarnessError(f"command failed ({proc.returncode}): {' '.join(cmd)}\n{proc.stderr[-2000:]}")
     return proc
 
 
@@ -68,9 +63,9 @@ def clone_upstream() -> None:
     if (UPSTREAM / "desktop_env").is_dir():
         print("upstream OSWorld: present, reusing")
         return
-    print("upstream OSWorld: cloning (pinned)")
     sh(["git", "clone", "--depth", "1", OSWORLD_REPO, str(UPSTREAM)])
     proc = sh(["git", "rev-parse", "HEAD"], cwd=UPSTREAM)
+    RESULTS.mkdir(exist_ok=True)
     (RESULTS / "upstream_commit.txt").write_text(proc.stdout.strip() + "\n")
 
 
@@ -78,86 +73,111 @@ def install_provider() -> None:
     dest = UPSTREAM / "desktop_env" / "providers" / "gravix"
     dest.mkdir(parents=True, exist_ok=True)
     for f in PROVIDER_SRC.iterdir():
-        if f.suffix in {".py", ""} or f.name == "osworld.Dockerfile":
+        if f.suffix == ".py" or f.name == "osworld.Dockerfile":
             shutil.copy2(f, dest / f.name)
-    # Register the provider with upstream's factory, idempotently.
     init = UPSTREAM / "desktop_env" / "providers" / "__init__.py"
-    text = init.read_text() if init.exists() else ""
-    if "gravix" not in text:
+    if init.exists() and "gravix" not in init.read_text():
         with init.open("a") as fh:
             fh.write("\nfrom desktop_env.providers.gravix.provider import GravixProvider\n")
-    print(f"provider installed into upstream tree: {dest}")
+    print("provider installed into upstream tree")
 
 
 def ensure_python_deps() -> None:
-    req = UPSTREAM / "requirements.txt"
     marker = UPSTREAM / ".deps_installed"
     if marker.exists():
         return
-    sh([sys.executable, "-m", "pip", "install", "-q", "-r", str(req)])
+    sh([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt"], cwd=UPSTREAM)
     sh([sys.executable, "-m", "pip", "install", "-q", "gravixlayer"])
     marker.write_text("ok\n")
+    print("python dependencies installed")
 
 
 def ensure_template() -> None:
-    """Build the osworld template once per project; reuse afterwards."""
     from gravixlayer import GravixLayer
     client = GravixLayer()
     name = os.environ.get("GRAVIX_OSWORLD_TEMPLATE", "osworld")
     try:
         existing = client.templates.list()
-        names = {getattr(t, "name", "") for t in getattr(existing, "templates", existing) or []}
-        if name in names:
+        items = getattr(existing, "templates", existing) or []
+        if any(getattr(t, "name", "") == name for t in items):
             print(f"template {name!r}: exists, reusing")
             return
     except Exception as e:  # listing must never block a build attempt
         print(f"template list inconclusive ({e}); attempting build")
-    print(f"template {name!r}: building (first run takes the longest; it is reused forever)")
-    env = dict(os.environ)
-    sh([sys.executable, "-m", "desktop_env.providers.gravix.build_template",
-        "--name", name], cwd=UPSTREAM, env=env)
+    print(f"template {name!r}: building — the one slow step, reused permanently after")
+    sh([sys.executable, "-m", "desktop_env.providers.gravix.build_template", "--name", name], cwd=UPSTREAM)
 
 
-def pick_tasks(limit: int, domain: str | None) -> list[tuple[str, str]]:
+def write_selection(limit: int, domain: str | None) -> dict[str, list[str]]:
+    """The benchmark selects tasks through a meta file {domain: [task_id]} —
+    write our subset in exactly that format; no invented flags."""
     test_all = json.loads((UPSTREAM / "evaluation_examples" / "test_all.json").read_text())
-    out: list[tuple[str, str]] = []
-    for dom, tasks in sorted(test_all.items()):
+    sel: dict[str, list[str]] = {}
+    remaining = limit
+    for dom in sorted(test_all):
         if domain and dom != domain:
             continue
-        for t in sorted(tasks):
-            out.append((dom, t))
-    return out[:limit]
+        take = sorted(test_all[dom])[:remaining]
+        if take:
+            sel[dom] = take
+        remaining -= len(take)
+        if remaining <= 0:
+            break
+    (UPSTREAM / "evaluation_examples" / "gravix_subset.json").write_text(json.dumps(sel, indent=2) + "\n")
+    return sel
 
 
-def run_evaluation(tasks: list[tuple[str, str]], headless: bool = True) -> None:
-    """Run tasks one at a time through upstream run.py; artifacts land per-task."""
-    RESULTS.mkdir(exist_ok=True)
-    scores: dict[str, float] = {}
+def run_evaluation(selection: dict[str, list[str]], model: str) -> None:
+    """Upstream run.py iterates a domain's tasks internally; the evaluator writes
+    result.txt, traj.jsonl, and recording.mp4 per task under
+    result_dir/action_space/observation_type/model/domain/task_id/."""
     env = dict(os.environ)
     env.setdefault("GRAVIX_OSWORLD_TEMPLATE", "osworld")
-    for i, (domain, task) in enumerate(tasks, 1):
-        print(f"[{i}/{len(tasks)}] {domain}/{task}")
-        started = time.time()
-        proc = sh([
+    for dom, tasks in selection.items():
+        print(f"running domain {dom} ({len(tasks)} tasks)")
+        sh([
             sys.executable, "run.py",
             "--provider_name", "gravix",
-            "--headless", str(headless),
-            "--domain", domain,
-            "--example", task,
+            "--headless", "True",
+            "--test_all_meta_path", "evaluation_examples/gravix_subset.json",
+            "--domain", dom,
+            "--model", model,
             "--result_dir", str(RESULTS / "osworld-runs"),
         ], cwd=UPSTREAM, env=env, check=False)
-        elapsed = time.time() - started
-        entry = {"domain": domain, "task": task, "elapsed_s": round(elapsed, 1),
-                 "exit": proc.returncode}
-        (RESULTS / "runs").mkdir(exist_ok=True)
-        with (RESULTS / "runs" / f"{domain}--{task}.json").open("w") as fh:
-            json.dump(entry, fh, indent=2)
-        # upstream writes recording.mp4 + result.txt per example under result_dir
-        scores[f"{domain}/{task}"] = -1.0 if proc.returncode else 0.0
-    summary = {"tasks": len(tasks), "ran_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-               "scores": scores}
+
+
+def collect_results() -> dict:
+    root = RESULTS / "osworld-runs"
+    scores: dict[str, float] = {}
+    videos = 0
+    vdir = RESULTS / "videos"
+    vdir.mkdir(exist_ok=True)
+    for result_file in sorted(root.rglob("result.txt")) if root.is_dir() else []:
+        task_dir = result_file.parent
+        key = f"{task_dir.parent.name}/{task_dir.name}"
+        try:
+            scores[key] = float(result_file.read_text().strip())
+        except ValueError:
+            scores[key] = -1.0
+        mp4 = task_dir / "recording.mp4"
+        if mp4.exists():
+            shutil.copy2(mp4, vdir / f"{task_dir.parent.name}--{task_dir.name}.mp4")
+            videos += 1
+        traj = task_dir / "traj.jsonl"
+        if traj.exists():
+            shutil.copy2(traj, vdir / f"{task_dir.parent.name}--{task_dir.name}.traj.jsonl")
+    scored = [s for s in scores.values() if s >= 0]
+    summary = {
+        "tasks_attempted": len(scores),
+        "tasks_scored": len(scored),
+        "mean_score": round(sum(scored) / len(scored), 4) if scored else None,
+        "videos_collected": videos,
+        "ran_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "scores": scores,
+    }
     (RESULTS / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-    print(f"summary written: {RESULTS / 'summary.json'}")
+    print(f"summary: tasks_scored={summary['tasks_scored']} mean={summary['mean_score']} videos={videos}")
+    return summary
 
 
 def clean() -> None:
@@ -169,7 +189,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tasks", type=int, default=3, help="number of tasks to run (default 3)")
     ap.add_argument("--domain", type=str, default=None, help="restrict to one OSWorld domain")
-    ap.add_argument("--ci", action="store_true", help="CI mode: minimal subset, strict exit codes")
+    ap.add_argument("--model", type=str, default="gpt-4o", help="model under test")
+    ap.add_argument("--ci", action="store_true", help="CI mode: minimal subset")
     ap.add_argument("--clean", action="store_true", help="remove provisioned upstream clone")
     args = ap.parse_args()
     try:
@@ -180,13 +201,13 @@ def main() -> int:
         RESULTS.mkdir(exist_ok=True)
         clone_upstream()
         install_provider()
-        if not args.ci:
-            ensure_python_deps()
+        ensure_python_deps()
         ensure_template()
-        tasks = pick_tasks(1 if args.ci else args.tasks, args.domain)
-        if not tasks:
+        selection = write_selection(1 if args.ci else args.tasks, args.domain)
+        if not selection:
             raise HarnessError("no tasks selected — check --domain")
-        run_evaluation(tasks)
+        run_evaluation(selection, args.model)
+        collect_results()
         return 0
     except HarnessError as e:
         print(f"error: {e}", file=sys.stderr)

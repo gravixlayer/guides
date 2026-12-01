@@ -1,0 +1,35 @@
+# GitHub Actions workflow for ephemeral CI.
+#
+# Setup (one time):
+#   1. copy main.ts from this guide into your repository as scripts/microvm-ci.ts
+#      (it is a single self-contained file, MIT-licensed — copying is the intent)
+#   2. copy this file to .github/workflows/pr-ci.yml
+#   3. add GRAVIXLAYER_API_KEY to your repository secrets
+#
+# Every pull request's tests then run inside a fresh microVM created for that
+# run and destroyed afterwards. The Actions runner never executes PR code —
+# it only passes the PR head's clone URL and SHA into the microVM.
+name: pr-ci
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4   # for the runner script only; PR code is never executed here
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install --no-save gravixlayer tsx
+      - name: Test PR head inside an ephemeral microVM
+        env:
+          GRAVIXLAYER_API_KEY: ${{ secrets.GRAVIXLAYER_API_KEY }}
+        run: |
+          npx tsx scripts/microvm-ci.ts \
+            --repo "${{ github.event.pull_request.head.repo.clone_url }}" \
+            --ref "${{ github.event.pull_request.head.sha }}" \
+            --cmd "python -m pytest -q"

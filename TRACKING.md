@@ -19,13 +19,13 @@ port timing recorded here, deadline: within one week of launch):
 - [ ] Pin the exact upstream OSWorld commit sha in both harnesses after the
       first verified run (currently `main` at clone time; sha recorded into
       `results/upstream_commit.txt` on every run).
-- [ ] Verify browser `downloads` landing-path behavior and the `target` object
-      form (`{by: "css", value}`) end-to-end in download-then-process.
-- [ ] Verify `templates.list()` response shape used by the OSWorld harness's
-      template-reuse check.
+- [~] Browser `downloads`/`target` object form: signatures verified against the SDK
+      type definitions and production usage; end-to-end behavior pending first live run.
+- [x] `templates.list()` — harness handles both array and wrapped shapes defensively;
+      strict-mode type-checked. End-to-end confirmation pending first live run.
 - [ ] Verify upstream OSWorld in-guest recording (`recording.mp4`) works inside
       the runtime unchanged; if the guest recording server is absent from the
       template, capture via the platform display-recording APIs instead
       (proven pattern: recordStart → recordStop → recordVideo mp4 export).
-- [ ] npm `gravixlayer` version pin: `^0.1.0` is a placeholder — pin the exact
-      published version at first install.
+- [x] npm `gravixlayer` version pin — resolved: `^0.1.57` (published), and all three
+      TypeScript implementations type-check clean in strict mode against it (1 Dec 2026).

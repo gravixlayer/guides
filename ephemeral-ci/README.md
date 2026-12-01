@@ -42,18 +42,19 @@ is not a cleanup step that can fail; it is the absence of a machine.
 
 ## The runner
 
-`python/main.py` is the whole thing — deliberately small enough to read in one
+`typescript/main.ts` is the whole thing — deliberately small enough to read in one
 sitting. The core is twelve lines:
 
-```python
-sandbox = client.runtime.create(template="base-small")
-try:
-    sandbox.run_cmd(command="git", args=["clone", "--quiet", repo, "app"])
-    sandbox.run_cmd(command="bash", args=["-lc", f"cd app && git checkout -q {ref}"])
-    proc = sandbox.run_cmd(command="bash", args=["-lc", f"cd app && {cmd}"])
-    return proc.exit_code          # the test suite's exit code is your CI result
-finally:
-    sandbox.kill()                 # destroyed on every path, including failure
+```typescript
+const sandbox = await client.runtime.create({ template: "base-small" });
+try {
+  await sandbox.runCmd(`git clone --quiet ${repo} app`);
+  await sandbox.runCmd(`cd app && git checkout -q ${ref}`);
+  const proc = await sandbox.runCmd(`cd app && ${cmd}`);
+  return proc.exitCode;            // the test suite's exit code is your CI result
+} finally {
+  await sandbox.kill();            // destroyed on every path, including failure
+}
 ```
 
 Try it without any repository at all — demo mode generates a tiny project with a
@@ -61,23 +62,31 @@ real pytest suite and runs it end-to-end:
 
 ```bash
 export GRAVIXLAYER_API_KEY=...
-cd ephemeral-ci/python
-python main.py --demo
+cd ephemeral-ci/typescript
+npm install && npm start -- --demo
 ```
 
 Then against a real revision:
 
 ```bash
-python main.py --repo https://github.com/your-org/your-repo.git --ref $SHA --cmd "npm test"
+npm start -- --repo https://github.com/your-org/your-repo.git --ref $SHA --cmd "npm test"
 ```
 
 ## Wiring it into GitHub
 
-`python/pr-ci.yml` is a drop-in workflow. It checks out only the runner script,
-never the PR code; the PR head's clone URL and SHA are passed into the microVM,
-and the suite's exit code becomes the check result. Fork-PRs get the same
-isolation as everything else — there is no privileged runner to protect, so
-there is no need to gate them.
+One-time setup, three steps: copy `typescript/main.ts` into your repository as
+`scripts/microvm-ci.ts` (a single self-contained file — copying is the intent),
+copy `typescript/pr-ci.yml` to `.github/workflows/pr-ci.yml`, and add
+`GRAVIXLAYER_API_KEY` to your repository secrets.
+
+The workflow's security shape is the point: the Actions runner checks out the
+repository only to reach the runner script — it never executes PR code itself.
+What it passes into the microVM is just two strings, the PR head's clone URL and
+SHA. The clone, the install, the test run — everything untrusted — happens inside
+the single-use machine, and the suite's exit code becomes the check result.
+Fork pull requests get the same isolation as everything else: there is no
+privileged runner to protect, so there is no reason to gate them, and no
+`pull_request_target` tightrope to walk.
 
 ## What comes out
 
@@ -106,9 +115,9 @@ dependency caches live in the template or a mounted bucket, never in the machine
 
 ```bash
 git clone https://github.com/gravixlayer/guides.git
-cd guides/ephemeral-ci/python
+cd guides/ephemeral-ci/typescript
 export GRAVIXLAYER_API_KEY=...
-python main.py --demo
+npm install && npm start -- --demo
 ```
 
 Language ports (TypeScript, Go) are tracked in [../TRACKING.md](../TRACKING.md).

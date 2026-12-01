@@ -8,10 +8,11 @@
     "clean": "tsx main.ts --clean"
   },
   "dependencies": {
-    "gravixlayer": "^0.1.0"
+    "gravixlayer": "^0.1.57"
   },
   "devDependencies": {
     "tsx": "^4.19.2",
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "@types/node": "^22.10.0"
   }
 }

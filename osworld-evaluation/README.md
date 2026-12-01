@@ -76,16 +76,19 @@ unmodified.
 
 ```bash
 export GRAVIXLAYER_API_KEY=...     # the only infrastructure secret
-cd osworld-evaluation/python
-python main.py                     # 3-task smoke subset
-python main.py --domain chrome     # every Chrome task
-python main.py --tasks 50          # a serious subset
+cd osworld-evaluation/typescript
+npm install && npm start           # 3-task smoke subset
+npm start -- --domain chrome       # every Chrome task
+npm start -- --tasks 50 --envs 5   # a serious subset, five parallel lanes
 ```
 
 The harness provisions everything else itself, idempotently: it clones upstream
-OSWorld at a pinned revision into `_upstream/`, installs the provider, builds
-the `osworld` template on first run (the one slow step — the template is then
-reused permanently), and executes tasks. Re-running never redoes completed work.
+OSWorld into `_upstream/` (recording the exact commit), installs the provider,
+installs the benchmark's Python dependencies once, builds the `osworld` template
+on first run (the one slow step — the template is then reused permanently),
+writes your task selection as a standard benchmark meta file, and invokes the
+benchmark's own `run.py` — the same entry point every published score uses.
+Re-running never redoes completed work.
 
 One honest exception to the one-key contract: the model *under test* is a
 parameter of the benchmark, not of the infrastructure. Evaluating a specific
@@ -99,24 +102,32 @@ Artifacts, not claims. Each task produces:
 
 ```
 results/
-├── upstream_commit.txt          # exact benchmark revision — reproducibility anchor
-├── summary.json                 # per-task scores, elapsed times, exit codes
-├── osworld-runs/<task>/recording.mp4   # the agent operating the desktop, per task
-└── osworld-runs/<task>/result.txt      # the evaluator's verdict and score
+├── upstream_commit.txt      # exact benchmark revision — reproducibility anchor
+├── summary.json             # per-task scores, aggregate mean, task counts
+├── videos/                  # per-task recording.mp4 — the agent operating the desktop
+│                            #   plus traj.jsonl — every action the agent took
+└── osworld-runs/            # the benchmark harness's complete raw output
 ```
 
-The videos are the proof that matters: you can watch the agent operate the
-desktop task by task — the same artifact the OSWorld project itself publishes.
-Measured numbers from our nightly verification runs are committed to this
-directory as they are produced; we do not print numbers we have not measured.
+Two of these artifacts deserve emphasis. The **videos** are the proof that
+matters: you can watch the agent operate the desktop task by task — the same
+artifact the OSWorld project itself publishes. And the **trajectories** —
+every screenshot-action pair the agent produced — are the raw material of
+agent training and failure analysis; most eval harnesses discard them, this
+one keeps them per task.
+
+Measured numbers from our verification runs are committed to this directory as
+they are produced; we do not print numbers we have not measured.
 
 ## Parallel execution
 
-Tasks are independent and machines are cheap to start, so the parallelism ceiling
-is your quota, not your hardware. Run N harness processes with `--domain` splits,
-or adapt `main.py`'s loop — the provider mints fresh local ports per runtime
-precisely so concurrent environments do not collide. Snapshot restore per task
-means each parallel lane boots from byte-identical state.
+Upstream `run.py` drives one environment at a time, so lanes are separate
+processes: `--envs N` shards your selection round-robin into N meta files and
+runs N harness processes concurrently — the provider mints independent local
+ports per runtime precisely so lanes never collide, and snapshot restore per
+task means every lane boots from byte-identical state. The parallelism ceiling
+is your quota, not your hardware: machines are cheap to start and tasks are
+independent, so a 369-task full evaluation parallelizes as far as you let it.
 
 ## Tradeoffs and limitations
 
@@ -132,9 +143,9 @@ accordingly.
 
 ```bash
 git clone https://github.com/gravixlayer/guides.git
-cd guides/osworld-evaluation/python
+cd guides/osworld-evaluation/typescript
 export GRAVIXLAYER_API_KEY=...
-python main.py --domain chrome
+npm install && npm start -- --domain chrome
 ```
 
 OSWorld is the work of the XLANG Lab and collaborators:

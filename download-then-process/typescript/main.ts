@@ -85,8 +85,8 @@ async function main() {
   console.log(`runtime ${rid}: created (browser-small)`);
   try {
     // 1. Provision the synthetic vendor portal inside the machine.
-    await sandbox.files.write("/workspace/portal.py", PORTAL);
-    await sandbox.files.write("/workspace/analyze.py", ANALYZER);
+    await sandbox.file.write("/workspace/portal.py", PORTAL);
+    await sandbox.file.write("/workspace/analyze.py", ANALYZER);
     await sandbox.runCmd("nohup python3 /workspace/portal.py >/tmp/portal.log 2>&1 &");
     await sandbox.runCmd("for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.2; done");
     console.log("portal: serving on 127.0.0.1:8080");
@@ -106,20 +106,19 @@ async function main() {
 
     // 3. Locate the downloads wherever they landed, process them in place.
     const ls = await sandbox.runCmd("find /workspace /root /tmp -name 'report-*.csv' 2>/dev/null | head -5");
-    const first = String(ls.stdout ?? "").trim().split("\n")[0];
+    const first = ls.stdout.trim().split("\n")[0];
     if (!first) throw new Error("downloads not found in the machine");
     const dir = first.slice(0, first.lastIndexOf("/"));
     console.log(`downloads directory: ${dir}`);
     const proc = await sandbox.runCmd(`python3 /workspace/analyze.py ${dir}`);
-    if ((proc as { exitCode?: number }).exitCode) throw new Error(`analysis failed: ${proc.stderr}`);
-    const summary = String(proc.stdout ?? "").trim();
+    if (!proc.success) throw new Error(`analysis failed (exit ${proc.exitCode}): ${proc.stderr}`);
+    const summary = proc.stdout.trim();
 
     // 4. Artifacts come back: the summary dataset plus the raw downloads.
     await writeFile(`${outDir}summary.json`, summary + "\n");
     for (const n of [1, 2, 3]) {
-      const raw = await sandbox.files.read(`${dir}/report-${n}.csv`);
-      const text = typeof raw === "string" ? raw : String((raw as { content?: string }).content ?? "");
-      await writeFile(`${outDir}report-${n}.csv`, text);
+      const raw = await sandbox.file.read(`${dir}/report-${n}.csv`);
+      await writeFile(`${outDir}report-${n}.csv`, raw.content);
     }
     console.log(`artifacts: results/summary.json + report-{1,2,3}.csv`);
     console.log(summary);
