@@ -1,0 +1,37 @@
+name: verify-guides
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        guide: [osworld-evaluation, ephemeral-ci, download-then-process]
+        lang: [typescript]  # python/go ports land per TRACKING.md; matrix expands as they do
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run guide end-to-end (one-key contract)
+        env:
+          GRAVIXLAYER_API_KEY: ${{ secrets.GRAVIXLAYER_API_KEY }}
+        run: |
+          cd ${{ matrix.guide }}/${{ matrix.lang }}
+          npm install
+          npx tsx main.ts --ci 2>&1 | tee run.log
+      - name: Publish results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.guide }}-${{ matrix.lang }}-${{ github.run_id }}
+          path: |
+            ${{ matrix.guide }}/${{ matrix.lang }}/run.log
+            ${{ matrix.guide }}/results/

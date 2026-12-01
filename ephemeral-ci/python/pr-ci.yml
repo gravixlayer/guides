@@ -1,0 +1,24 @@
+# GitHub Actions workflow — copy into your repository as .github/workflows/pr-ci.yml
+# Every pull request's tests run inside a fresh microVM created for that run
+# and destroyed afterwards. Untrusted PR code never touches your runners.
+name: pr-ci
+on:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4   # checks out *this* repo only for the runner script
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install gravixlayer
+      - name: Test PR head inside an ephemeral microVM
+        env:
+          GRAVIXLAYER_API_KEY: ${{ secrets.GRAVIXLAYER_API_KEY }}
+        run: |
+          python ephemeral-ci/python/main.py \
+            --repo "${{ github.event.pull_request.head.repo.clone_url }}" \
+            --ref "${{ github.event.pull_request.head.sha }}" \
+            --cmd "python -m pytest -q"
