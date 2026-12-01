@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx main.ts"
+    "start": "tsx main.ts",
+    "test": "NODE_ENV=test node --import tsx --test main.test.ts"
   },
   "dependencies": {
     "gravixlayer": "^0.1.57"

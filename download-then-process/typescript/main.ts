@@ -25,7 +25,7 @@ const css = (v: string) => ({ by: "css" as const, value: v });
 /** The synthetic vendor portal — a self-contained Python stdlib server.
  *  Login accepts any credentials; /reports links three CSV downloads
  *  generated on the fly. Original work written for this guide. */
-const PORTAL = `import http.server, csv, io, random
+export const PORTAL = `import http.server, csv, io, random
 random.seed(42)
 ROWS = [["invoice_id","vendor","amount","status"]]
 for i in range(1, 121):
@@ -58,7 +58,7 @@ http.server.HTTPServer(("127.0.0.1", 8080), H).serve_forever()
 
 /** The analysis that runs inside the same machine — stdlib Python over the
  *  downloaded CSVs, wherever the browser dropped them. */
-const ANALYZER = `import csv, json, sys, pathlib
+export const ANALYZER = `import csv, json, sys, pathlib
 rows = []
 for p in sorted(pathlib.Path(sys.argv[1]).rglob("report-*.csv")):
     with open(p) as f:
@@ -128,4 +128,4 @@ async function main() {
   }
 }
 
-main().catch((e) => { console.error(`error: ${e instanceof Error ? e.message : e}`); process.exit(1); });
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(`error: ${e instanceof Error ? e.message : e}`); process.exit(1); });

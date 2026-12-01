@@ -77,8 +77,7 @@ async function ensureTemplate(client: GravixLayer) {
 
 /** The benchmark selects tasks through a meta file: {domain: [task_id, ...]}.
  *  We write our subset in exactly that format — no invented flags. */
-function writeSelection(limit: number, domain?: string): Record<string, string[]> {
-  const all = JSON.parse(readFileSync(`${UPSTREAM}/evaluation_examples/test_all.json`, "utf-8")) as Record<string, string[]>;
+export function selectTasks(all: Record<string, string[]>, limit: number, domain?: string): Record<string, string[]> {
   const sel: Record<string, string[]> = {};
   let remaining = limit;
   for (const dom of Object.keys(all).sort()) {
@@ -88,6 +87,12 @@ function writeSelection(limit: number, domain?: string): Record<string, string[]
     remaining -= take.length;
     if (remaining <= 0) break;
   }
+  return sel;
+}
+
+function writeSelection(limit: number, domain?: string): Record<string, string[]> {
+  const all = JSON.parse(readFileSync(`${UPSTREAM}/evaluation_examples/test_all.json`, "utf-8")) as Record<string, string[]>;
+  const sel = selectTasks(all, limit, domain);
   writeFileSync(`${UPSTREAM}/evaluation_examples/gravix_subset.json`, JSON.stringify(sel, null, 2) + "\n");
   return sel;
 }
@@ -191,4 +196,4 @@ async function main() {
   console.log(`artifacts: results/videos/ (${artifacts} recordings), results/osworld-runs/ (full harness output)`);
 }
 
-main().catch((e) => { console.error(`error: ${e instanceof Error ? e.message : e}`); process.exit(1); });
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(`error: ${e instanceof Error ? e.message : e}`); process.exit(1); });

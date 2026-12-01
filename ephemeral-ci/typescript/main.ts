@@ -14,17 +14,20 @@
  */
 import { GravixLayer } from "gravixlayer";
 
-const DEMO_PROJECT: Record<string, string> = {
+export const DEMO_PROJECT: Record<string, string> = {
   "app/calc.py": "def add(a, b):\n    return a + b\n\ndef div(a, b):\n    return a / b\n",
   "app/test_calc.py":
     "from calc import add, div\n\ndef test_add():\n    assert add(2, 3) == 5\n\ndef test_div():\n    assert div(10, 2) == 5\n",
   "app/requirements.txt": "pytest==8.3.4\n",
 };
 
-function args(): { demo: boolean; repo?: string; ref?: string; cmd: string } {
-  const a = process.argv.slice(2);
+export function parseArgs(a: string[]): { demo: boolean; repo?: string; ref?: string; cmd: string } {
   const get = (k: string) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
   return { demo: a.includes("--demo") || a.includes("--ci"), repo: get("--repo"), ref: get("--ref"), cmd: get("--cmd") ?? "python -m pytest -q" };
+}
+
+function args() {
+  return parseArgs(process.argv.slice(2));
 }
 
 async function main(): Promise<number> {
@@ -59,4 +62,4 @@ async function main(): Promise<number> {
   }
 }
 
-main().then((code) => process.exit(code)).catch((e) => { console.error(`error: ${e instanceof Error ? e.message : e}`); process.exit(1); });
+if (import.meta.url === `file://${process.argv[1]}`) main().then((code) => process.exit(code)).catch((e) => { console.error(`error: ${e instanceof Error ? e.message : e}`); process.exit(1); });
