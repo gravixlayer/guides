@@ -500,7 +500,17 @@ RUN case "$(uname -m)" in \
     && rm -f /tmp/chrome-for-testing.zip \
     && printf '%s\n' \
         '#!/bin/sh' \
-        'exec /opt/chrome-for-testing/chrome/chrome --user-data-dir="${XDG_CONFIG_HOME:-$HOME/.config}/google-chrome" "$@"' \
+        '# First-run suppression lives in the shim rather than in any launch' \
+        '# command: benchmark task configs start the browser with plain' \
+        '# `google-chrome --remote-debugging-port=1337 URL` and no flags, so' \
+        '# the only place the flags can always be present is here. Without' \
+        '# them the enforced first-run welcome interstitial swallows the' \
+        '# initial navigation — the page the task expects never becomes a' \
+        '# tab — and every subsequent episode is invalid before it starts.' \
+        '# The crash-restore bubbles are suppressed as well: episodes end' \
+        '# with the browser killed, and a fresh profile must never open' \
+        '# into a "Restore pages?" occlusion.' \
+        'exec /opt/chrome-for-testing/chrome/chrome --user-data-dir="${XDG_CONFIG_HOME:-$HOME/.config}/google-chrome" --no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-crash-restore-bubble "$@"' \
         > /usr/local/bin/google-chrome \
     && chmod 755 /usr/local/bin/google-chrome \
     && mkdir -p /etc/opt/chrome/policies/managed \
