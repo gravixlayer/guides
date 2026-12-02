@@ -254,11 +254,11 @@ export function laneBudgetMs(taskCount: number, maxSteps: number): number {
   return taskCount * (maxSteps * 45_000 + 300_000);
 }
 
-function runLane(meta: string, taskCount: number, o: Options): Promise<void> {
+function runLane(meta: string, taskCount: number, o: Options, lane: number): Promise<void> {
   const args = [
     "run.py", "--provider_name", "gravix", "--headless",
     "--test_all_meta_path", meta, "--model", o.model, "--observation_type", o.observation,
-    "--max_steps", String(o.maxSteps), "--result_dir", RUNS,
+    "--max_steps", String(o.maxSteps), "--result_dir", join(RUNS, `lane-${lane}`),
   ];
   const budget = laneBudgetMs(taskCount, o.maxSteps);
   return new Promise((resolve, reject) => {
@@ -297,7 +297,7 @@ export function collect(o: Options, runs = RUNS, results = RESULTS, upstreamComm
         }
     }
   };
-  walk(join(runs, "pyautogui", o.observation, o.model));
+  walk(runs); // lanes write runs/lane-N/pyautogui/... — recursion merges them
   const scored = Object.values(scores).filter((s) => s >= 0);
   return {
     model: o.model,
@@ -356,7 +356,7 @@ async function main(): Promise<void> {
   await Promise.all(lanes.map((s, i) => {
     const meta = join("evaluation_examples", `gravix_lane_${i}.json`);
     writeFileSync(join(UPSTREAM, meta), `${JSON.stringify(s, null, 2)}\n`);
-    return runLane(meta, Object.values(s).flat().length, o);
+    return runLane(meta, Object.values(s).flat().length, o, i);
   }));
 
   const summary = collect(o);

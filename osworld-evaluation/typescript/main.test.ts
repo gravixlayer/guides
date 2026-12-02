@@ -171,15 +171,15 @@ test("collect walks the benchmark layout, scores finite results, copies artifact
   const dir = mkdtempSync(join(tmpdir(), "oswcoll-"));
   const runs = join(dir, "runs");
   const results = join(dir, "results");
-  const taskDir = join(runs, "pyautogui", "screenshot", "claude-x", "chrome", "task-1");
+  const taskDir = join(runs, "lane-0", "pyautogui", "screenshot", "claude-x", "chrome", "task-1");
   mkdirSync(taskDir, { recursive: true });
   writeFileSync(join(taskDir, "result.txt"), "1.0");
   writeFileSync(join(taskDir, "recording.mp4"), "mp4-bytes");
   writeFileSync(join(taskDir, "traj.jsonl"), "{}\n");
-  const t2 = join(runs, "pyautogui", "screenshot", "claude-x", "gimp", "task-2");
+  const t2 = join(runs, "lane-1", "pyautogui", "screenshot", "claude-x", "gimp", "task-2");
   mkdirSync(t2, { recursive: true });
   writeFileSync(join(t2, "result.txt"), "0.0");
-  const unfinished = join(runs, "pyautogui", "screenshot", "claude-x", "gimp", "task-3");
+  const unfinished = join(runs, "lane-1", "pyautogui", "screenshot", "claude-x", "gimp", "task-3");
   mkdirSync(unfinished, { recursive: true }); // no result.txt — never scored
 
   const out = collect(
