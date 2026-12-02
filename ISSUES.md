@@ -117,7 +117,7 @@ passed the full `--verify` run (all three probes, 2 Dec) and the first
 real benchmark lane — the previously-swallowing task presented and
 scored.
 
-### C1-6 — Transient in-guest screenshot loss mid-episode — **open**
+### C1-6 — Transient in-guest screenshot loss mid-episode — **hardened**
 
 **Found:** lane-0's trajectory records
 `FileNotFoundError: step_8_….png` at 15:25 — one screenshot file never
