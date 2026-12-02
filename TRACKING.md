@@ -19,10 +19,13 @@ port timing recorded here, deadline: within one week of launch):
 - **download-then-process**: 4/4 consecutive successful runs, 7.4–7.9 s end to
   end including machine creation; stage-timed transcript, summary.json and raw
   CSVs committed under `download-then-process/results/`.
-- **osworld-evaluation**: provider smoke all-pass (allocate 0.2 s, revert 0.3 s);
-  all three verification probes pass — noop 0.0, oracle 1.0, infeasible 1.0 —
-  with per-probe `recording.mp4` and step screenshots under
-  `osworld-evaluation/results/verify/`.
+- **osworld-evaluation**: the exact one-key command (`npm start -- --verify`)
+  passed end to end on 2 Dec — provider smoke all-pass (allocate 0.2 s,
+  tunnel+server ready 4.1 s, revert 0.3 s), all three verification probes pass
+  (noop 0.0, oracle 1.0 in 174.8 s, infeasible 1.0), exit 0, zero runtimes
+  leaked. Per-probe `recording.mp4` and step screenshots committed under
+  `osworld-evaluation/results/verify/`. The template-reuse path is proven:
+  the second run rebuilt nothing.
 
 ## Open items
 
@@ -35,9 +38,9 @@ port timing recorded here, deadline: within one week of launch):
       flow upstream's reference images did not. The oracle demonstrates
       clearing it; a template-level suppression (pre-seeded state) is the
       fidelity improvement, not yet scheduled.
-- [ ] The pre-fix `osworld` template (built 2 Dec before the interpreter fix)
-      still exists server-side; delete it once its replacement
-      (`osworld-96616b08`) is confirmed in a second clean run.
+- [x] The pre-fix `osworld` template was deleted 2 Dec after
+      `osworld-96616b08` passed a full clean `--verify` run (template reuse
+      path included). Only the content-addressed template remains.
 - [x] Browser downloads API — verified live 2 Dec: entries carry the original
       `filename` while `path` is UUID-named storage; the implementation passes
       API-returned paths to the analyzer (no location guessing).
