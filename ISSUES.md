@@ -209,3 +209,42 @@ Repeated ssh session drops and multi-second hangs during the verification
 sessions (AWS us-east jumpbox). Mitigations: `nohup`/`setsid` for every
 long run, small idempotent commands, `scp` of files instead of heredocs.
 Not a platform defect — recorded because it shaped the workflow.
+
+## C1-9 — verified: clicks execute exactly as commanded; the misses are the model's, and chrome opens unmaximized
+
+Status: click-chain verified correct; window-state fidelity question open.
+
+Frame-level verification of the failing episodes, prompted by artifact
+review (2026-12-02):
+
+- **The coordinate pipeline is correct end to end.** Upstream's
+  anthropic agent resizes screenshots to its API resolution (1280×720)
+  and scales the model's output coordinates back by the 1.5× factor
+  (`mm_agents/anthropic/main.py` — `resize_factor` applied in
+  `_parse_action`). Executed clicks exceed x=1280 in the trajectories,
+  which proves the scaling is active. Extracted frames show the mouse
+  cursor at the exact pixel the trajectory records — trajectory,
+  execution, and recording all agree.
+- **The misses are genuine model grounding failures.** In the
+  do-not-track episode the model clicks (719, 86) for Chrome's menu.
+  The menu button sits at ≈(950, 75). Even in the model's own
+  downscaled coordinate space the click is ~150 px off target — no
+  coordinate-mapping explanation exists; the model simply mislocalizes.
+  claude-haiku-4-5 is the cheapest tier; stronger models are expected to
+  ground better, which is a benchmarkable claim — the pipeline measures
+  it honestly either way.
+- **The clicks land in dead UI, which is why the videos looked static.**
+  (719, 86) is inside the tab strip / title-bar drag area. Clicking
+  there produces no visible change — correctly read by reviewers as
+  "nothing happening". The annotated videos now burn a ring marker at
+  every executed pointer position, so intent vs outcome is visible
+  rather than inferred (annotate_episode.py, regenerated artifacts).
+- **Open fidelity question — windowed vs maximized.** In every episode
+  chrome opens as a floating window covering roughly half the screen.
+  That shrinks every click target in the model's already-downscaled
+  view, and it diverges from typical desktop usage (and possibly from
+  upstream's reference images — their AMI window state is not visible
+  from the repo). Before changing anything: establishing what upstream's
+  reference environment actually does is required, because forcing
+  `--start-maximized` in the shim would make our numbers non-comparable
+  if upstream runs windowed. Tracked here until verified.

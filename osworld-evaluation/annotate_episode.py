@@ -47,7 +47,9 @@ def parse_steps(traj):
                 if ln.startswith("pyautogui."):
                     call = ln[:60]; break
             caption = f"{intent} | {call}" if intent else call
-        steps.append((d["step_num"], caption[:110]))
+        clicks = [(int(m.group(1)), int(m.group(2)))
+                  for m in re.finditer(r"pyautogui\.(?:click|moveTo|dragTo)\((\d+),\s*(\d+)", action)]
+        steps.append((d["step_num"], caption[:110], clicks))
     return steps
 
 def fonts():
@@ -72,12 +74,12 @@ def main():
 
     def caption_at(t):
         if not steps or t < lead:
-            return None
+            return None, []
         i = int((t - lead) / span)
         if i >= n:
             i = n - 1
-        num, cap = steps[i]
-        return f"step {num}/{n}:  {cap}"
+        num, cap, clicks = steps[i]
+        return f"step {num}/{n}:  {cap}", clicks
 
     banner = f"TASK: {instruction}"
     f_top, f_cap = fonts()
@@ -97,8 +99,8 @@ def main():
             break
         t = idx / fps
         idx += 1
-        cap = caption_at(t)
-        if cap is None and idx % 3:      # skip redundant re-render on static frames w/o captions
+        cap, clicks = caption_at(t)
+        if cap is None and not clicks and idx % 3:  # skip redundant re-render on static frames
             enc.stdin.write(buf); continue
         im = Image.frombytes("RGB", (w, h), buf)
         dr = ImageDraw.Draw(im)
@@ -106,6 +108,13 @@ def main():
         tw = dr.textlength(banner, font=f_top)
         dr.rectangle([(w - tw) / 2 - 12, 8, (w - tw) / 2 + tw + 12, 48], fill=(0, 0, 0))
         dr.text(((w - tw) / 2, 14), banner, font=f_top, fill=(255, 255, 255))
+        # click markers: red ring + center dot at each executed pointer position,
+        # in screen coordinates — the video is the screen, so the mapping is 1:1.
+        for cx, cy in clicks:
+            if 0 <= cx < w and 0 <= cy < h:
+                for rr, col in ((20, (255, 40, 40)), (16, (255, 255, 255))):
+                    dr.ellipse([(cx - rr, cy - rr), (cx + rr, cy + rr)], outline=col, width=3)
+                dr.ellipse([(cx - 4, cy - 4), (cx + 4, cy + 4)], fill=(255, 40, 40))
         # step caption
         if cap:
             cw = dr.textlength(cap, font=f_cap)
