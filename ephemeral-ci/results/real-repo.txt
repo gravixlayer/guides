@@ -1,0 +1,12 @@
+$ npm start -- --repo https://github.com/pallets/itsdangerous.git --ref 672971d66a2ef9f85151e53283113f33d642dabd --cmd pip\ install\ -q\ -e\ .\ pytest\ freezegun\ \&\&\ python\ -m\ pytest\ -q
+runtime 69e9929e-e7a2-4052-a3e8-8d24b6b079c4: created (base-small)
+running tests: pip install -q -e . pytest freezegun && python -m pytest -q
+........................................................................ [ 24%]
+........................................................................ [ 48%]
+........................................................................ [ 72%]
+........................................................................ [ 96%]
+.........                                                                [100%]
+297 passed in 1.04s
+elapsed: 10.4s, test exit: 0
+runtime 69e9929e-e7a2-4052-a3e8-8d24b6b079c4: destroyed
+[exit 0]

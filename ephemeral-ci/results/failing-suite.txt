@@ -1,0 +1,8 @@
+$ npm start -- --repo https://github.com/pallets/itsdangerous.git --ref 672971d66a2ef9f85151e53283113f33d642dabd --cmd pip\ install\ -q\ -e\ .\ pytest\ freezegun\ \&\&\ python\ -m\ pytest\ -q\ -k\ nonexistent_test_name
+runtime 31f08352-9908-401a-842b-380fcfa77a09: created (base-small)
+running tests: pip install -q -e . pytest freezegun && python -m pytest -q -k nonexistent_test_name
+
+297 deselected in 0.19s
+elapsed: 9.4s, test exit: 5
+runtime 31f08352-9908-401a-842b-380fcfa77a09: destroyed
+[exit 5]

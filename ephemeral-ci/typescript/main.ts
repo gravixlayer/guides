@@ -12,54 +12,102 @@
  *
  * The process exit code is the test suite's exit code — wire it into CI.
  */
-import { GravixLayer } from "gravixlayer";
+import { GravixLayer, type Runtime } from "gravixlayer";
+
+const TEMPLATE = "base-small";
+const WORKDIR = "/workspace/app";
+const SETUP_TIMEOUT_S = 180;
+const TEST_TIMEOUT_S = 600;
 
 export const DEMO_PROJECT: Record<string, string> = {
-  "app/calc.py": "def add(a, b):\n    return a + b\n\ndef div(a, b):\n    return a / b\n",
-  "app/test_calc.py":
+  "calc.py": "def add(a, b):\n    return a + b\n\ndef div(a, b):\n    return a / b\n",
+  "test_calc.py":
     "from calc import add, div\n\ndef test_add():\n    assert add(2, 3) == 5\n\ndef test_div():\n    assert div(10, 2) == 5\n",
-  "app/requirements.txt": "pytest==8.3.4\n",
+  "requirements.txt": "pytest==8.3.4\n",
 };
 
-export function parseArgs(a: string[]): { demo: boolean; repo?: string; ref?: string; cmd: string } {
-  const get = (k: string) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
-  return { demo: a.includes("--demo") || a.includes("--ci"), repo: get("--repo"), ref: get("--ref"), cmd: get("--cmd") ?? "python -m pytest -q" };
+export interface Args {
+  demo: boolean;
+  repo?: string;
+  ref?: string;
+  cmd: string;
 }
 
-function args() {
-  return parseArgs(process.argv.slice(2));
+export function parseArgs(argv: string[]): Args {
+  const get = (k: string) => {
+    const i = argv.indexOf(k);
+    return i >= 0 ? argv[i + 1] : undefined;
+  };
+  return {
+    demo: argv.includes("--demo") || argv.includes("--ci"),
+    repo: get("--repo"),
+    ref: get("--ref"),
+    cmd: get("--cmd") ?? "python -m pytest -q",
+  };
+}
+
+/** Clone URLs: https or ssh-style git remotes, never an option-like string. */
+export function validateRepo(repo: string): string {
+  if (!/^(https:\/\/|git@)[A-Za-z0-9._~:/@-]+$/.test(repo)) throw new Error(`invalid --repo: ${JSON.stringify(repo)}`);
+  return repo;
+}
+
+/** Revisions: a commit SHA or a git ref name; never an option-like string. */
+export function validateRef(ref: string): string {
+  if (ref.startsWith("-") || !/^[A-Za-z0-9._/-]{1,255}$/.test(ref) || ref.includes(".."))
+    throw new Error(`invalid --ref: ${JSON.stringify(ref)}`);
+  return ref;
+}
+
+async function checked(sandbox: Runtime, step: string, cmd: string, args: string[], opts: { workingDir?: string; timeout?: number } = {}) {
+  const r = await sandbox.runCmd(cmd, { args, ...opts });
+  if (!r.success) throw new Error(`${step} failed (exit ${r.exitCode}): ${r.stderr.slice(-1500)}`);
+  return r;
+}
+
+async function prepare(sandbox: Runtime, a: Args): Promise<void> {
+  if (a.demo) {
+    for (const [name, content] of Object.entries(DEMO_PROJECT)) await sandbox.file.write(`${WORKDIR}/${name}`, content);
+    await checked(sandbox, "dependency install", "python3", ["-m", "pip", "install", "-q", "-r", "requirements.txt"], { workingDir: WORKDIR, timeout: SETUP_TIMEOUT_S });
+    return;
+  }
+  await checked(sandbox, "clone", "git", ["clone", "--quiet", "--", a.repo!, WORKDIR], { timeout: SETUP_TIMEOUT_S });
+  await checked(sandbox, "checkout", "git", ["checkout", "--quiet", a.ref!], { workingDir: WORKDIR });
 }
 
 async function main(): Promise<number> {
   if (!process.env.GRAVIXLAYER_API_KEY) throw new Error("GRAVIXLAYER_API_KEY is not set — the one required secret.");
-  const { demo, repo, ref, cmd } = args();
-  if (!demo && !(repo && ref)) throw new Error("either --demo or both --repo and --ref are required");
+  const a = parseArgs(process.argv.slice(2));
+  if (!a.demo) {
+    if (!(a.repo && a.ref)) throw new Error("either --demo or both --repo and --ref are required");
+    // Validate before any machine exists — rejected input never costs a runtime.
+    validateRepo(a.repo);
+    validateRef(a.ref);
+  }
   const started = Date.now();
-  const client = new GravixLayer();
-  const sandbox = await client.runtime.create({ template: "base-small" });
-  const rid = sandbox.runtimeId;
-  console.log(`runtime ${rid}: created (base-small)`);
+  const sandbox = await new GravixLayer().runtime.create({ template: TEMPLATE });
+  console.log(`runtime ${sandbox.runtimeId}: created (${TEMPLATE})`);
   try {
-    if (demo) {
-      for (const [path, content] of Object.entries(DEMO_PROJECT)) await sandbox.file.write(path, content);
-    } else {
-      await sandbox.runCmd(`git clone --quiet ${repo} app`);
-      const co = await sandbox.runCmd(`cd app && git checkout -q ${ref}`);
-      if (!co.success) throw new Error(`checkout failed (exit ${co.exitCode}): ${co.stderr}`);
-    }
-    if (demo) {
-      const setup = await sandbox.runCmd("cd app && pip install -q -r requirements.txt", { timeout: 180 });
-      if (!setup.success) throw new Error(`dependency setup failed (exit ${setup.exitCode}): ${setup.stderr}`);
-    }
-    console.log(`running tests: ${cmd}`);
-    const proc = await sandbox.runCmd(`cd app && ${cmd}`, { timeout: 600 });
+    await prepare(sandbox, a);
+    console.log(`running tests: ${a.cmd}`);
+    // The test command is the pipeline author's own configuration — it runs
+    // through a shell on purpose, inside the single-use machine.
+    const proc = await sandbox.runCmd("sh", { args: ["-c", a.cmd], workingDir: WORKDIR, timeout: TEST_TIMEOUT_S });
     process.stdout.write(proc.stdout.slice(-4000));
+    if (proc.stderr) process.stderr.write(proc.stderr.slice(-1500));
     console.log(`elapsed: ${((Date.now() - started) / 1000).toFixed(1)}s, test exit: ${proc.exitCode}`);
     return proc.exitCode;
   } finally {
     await sandbox.kill();
-    console.log(`runtime ${rid}: destroyed`);
+    console.log(`runtime ${sandbox.runtimeId}: destroyed`);
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main().then((code) => process.exit(code)).catch((e) => { console.error(`error: ${e instanceof Error ? e.message : e}`); process.exit(1); });
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main()
+    .then((code) => process.exit(code))
+    .catch((e: unknown) => {
+      console.error(`error: ${e instanceof Error ? e.message : String(e)}`);
+      process.exit(1);
+    });
+}

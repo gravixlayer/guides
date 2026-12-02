@@ -1,0 +1,15 @@
+[PASS] allocate: runtime 04df15ab-3850-4010-9b23-8b16695a9b00 in 0.2s
+[PASS] start: tunnel + server ready in 4.1s
+[PASS] ip_ports: 127.0.0.1:5000:9222:6080:8080
+[PASS] platform: http://127.0.0.1:5000/platform -> Linux
+[PASS] screenshot: 1261 KB PNG
+[PASS] accessibility: HTTP 200, 165748 bytes
+[PASS] revert: fresh runtime 8f905f97-eece-405a-bde0-a371ec5a7196 in 0.3s
+[PASS] old-runtime-teardown: 04df15ab-3850-4010-9b23-8b16695a9b00 -> status=terminated
+[PASS] platform-after-revert: http://127.0.0.1:5000/platform -> Linux
+[PASS] screenshot: 1261 KB PNG
+[PASS] teardown: runtime 8f905f97-eece-405a-bde0-a371ec5a7196 deleted
+Timings:
+  allocate: 0.2s
+  start+tunnel+ready: 4.1s
+  revert: 0.3s

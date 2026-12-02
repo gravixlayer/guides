@@ -1,115 +1,126 @@
 # CI where the machine exists for exactly one pull request
 
-You finish this guide with continuous integration in which every pull request's
-test suite executes inside a microVM created for that run and destroyed
-afterwards — on every path, including failure. Untrusted PR code never executes
-on a machine you own, there is nothing to clean up because there is nothing
-left, and a compromised run yields an attacker a VM that no longer exists.
+You finish this guide with continuous integration in which every pull
+request's test suite runs inside a microVM created for that run and destroyed
+afterwards, on every path including failure. Untrusted PR code never executes
+on a machine you own, and there is nothing to clean up because nothing is left.
 
-*Gravix Layer engineering — December 2026 · Repository: `ephemeral-ci/`*
+*Gravix Layer engineering · December 2026 · Repository: [`ephemeral-ci/`](https://github.com/gravixlayer/guides/tree/main/ephemeral-ci)*
 
-**Contents** · [The problem](#the-problem) · [The shape of the solution](#the-shape-of-the-solution) · [The runner](#the-runner) · [Wiring it into GitHub](#wiring-it-into-github) · [What comes out](#what-comes-out) · [Parallelism and cost](#parallelism-and-cost) · [Tradeoffs and limitations](#tradeoffs-and-limitations) · [Reproduction](#reproduction)
+```bash
+git clone https://github.com/gravixlayer/guides.git && cd guides/ephemeral-ci/typescript
+export GRAVIXLAYER_API_KEY=...
+npm install && npm start -- --demo
+```
+
+**Contents** · [The problem](#the-problem) · [The shape of the solution](#the-shape-of-the-solution) · [The runner](#the-runner) · [Measured runs](#measured-runs) · [Wiring it into GitHub](#wiring-it-into-github) · [Tradeoffs and limitations](#tradeoffs-and-limitations) · [Reproduction](#reproduction)
 
 ## The problem
 
-CI runners execute untrusted code by design — that is what a pull request is.
-The standard answers all have a residue problem: shared runners leak state
-between jobs and have been the escalation point in real supply-chain incidents;
-self-hosted runners accumulate whatever the last thousand builds left behind;
-container-based isolation shares a kernel with the host it is protecting you from.
-The harder question is not isolation during the run — it is what exists after it.
+A CI runner executes untrusted code by design — that is what a pull request
+is. The usual answers leave residue. Shared runners carry state between jobs.
+Self-hosted runners accumulate whatever the last thousand builds left behind.
+Container isolation shares a kernel with the host it protects. The harder
+question is not isolation during the run; it is what still exists after it.
 
 ## The shape of the solution
 
 ```mermaid
 sequenceDiagram
     participant GH as GitHub (pull request)
-    participant CI as Actions runner (thin)
-    participant GL as Gravix runtime (single-use microVM)
-    GH->>CI: PR opened / synchronized
-    CI->>GL: create(template)
-    CI->>GL: clone repo @ PR head SHA
-    CI->>GL: run test suite
-    GL-->>CI: exit code + output
-    CI->>GL: kill — always, in finally
-    CI-->>GH: check result
+    participant CI as Actions runner (orchestrates only)
+    participant VM as Gravix runtime (single-use microVM)
+    GH->>CI: pull_request_target (opened / synchronize)
+    CI->>CI: validate clone URL and SHA
+    CI->>VM: create
+    CI->>VM: git clone · git checkout SHA · run test command
+    VM-->>CI: exit code + output
+    CI->>VM: kill (finally — every path)
+    CI-->>GH: check result = the suite's exit code
 ```
 
-The Actions runner becomes a thin orchestrator that executes nothing itself.
-The microVM is created per run — boot measured in milliseconds-to-seconds, not
-the minutes of a provisioned runner — and destroyed in a `finally`, so teardown
-is not a cleanup step that can fail; it is the absence of a machine.
+The Actions runner never executes pull-request code. It passes two validated
+strings into the microVM — the PR head's clone URL and commit SHA — and
+everything untrusted happens inside the single-use machine.
 
 ## The runner
 
-`typescript/main.ts` is the whole thing — deliberately small enough to read in one
-sitting. The core is twelve lines:
+[`typescript/main.ts`](typescript/main.ts) is one file, about 120 lines. The
+core, verbatim:
 
 ```typescript
-const sandbox = await client.runtime.create({ template: "base-small" });
+const sandbox = await new GravixLayer().runtime.create({ template: TEMPLATE });
 try {
-  await sandbox.runCmd(`git clone --quiet ${repo} app`);
-  await sandbox.runCmd(`cd app && git checkout -q ${ref}`);
-  const proc = await sandbox.runCmd(`cd app && ${cmd}`);
-  return proc.exitCode;            // the test suite's exit code is your CI result
+  await prepare(sandbox, a); // git clone -- <url> · git checkout <sha>, as argument arrays
+  const proc = await sandbox.runCmd("sh", { args: ["-c", a.cmd], workingDir: WORKDIR, timeout: TEST_TIMEOUT_S });
+  return proc.exitCode;      // the suite's exit code is the CI result
 } finally {
-  await sandbox.kill();            // destroyed on every path, including failure
+  await sandbox.kill();      // destroyed on every path, including failure
 }
 ```
 
-Try it without any repository at all — demo mode generates a tiny project with a
-real pytest suite and runs it end-to-end:
+Three details carry the safety:
 
-```bash
-export GRAVIXLAYER_API_KEY=...
-cd ephemeral-ci/typescript
-npm install && npm start -- --demo
-```
+- **Input is validated before any machine exists.** The clone URL must be an
+  `https://` or `git@` remote and the ref a SHA or ref name; anything
+  option-like (`--upload-pack=…`) or containing shell metacharacters is
+  rejected, and a rejected run costs nothing.
+- **Git runs from argument arrays, not shell strings**, with `--` before the
+  URL, so a hostile ref can never become a flag or a command.
+- **The test command runs through a shell on purpose.** It is the pipeline
+  author's own configuration, and it executes inside the single-use machine.
 
-Then against a real revision:
+## Measured runs
 
-```bash
-npm start -- --repo https://github.com/your-org/your-repo.git --ref $SHA --cmd "npm test"
-```
+Four real runs from 2 December 2026, executed exactly as written above. The
+transcripts are committed verbatim in [`results/`](results/).
+
+| Scenario | Outcome | Wall time (create → destroy) |
+|---|---|---:|
+| [`--demo`](results/demo.txt): generated project, 2 tests | 2 passed, exit 0 | 3.8 s |
+| [Real repository](results/real-repo.txt): `pallets/itsdangerous@672971d`, install + full suite | 297 passed, exit 0 | 10.4 s |
+| [Suite that collects nothing](results/failing-suite.txt): `-k nonexistent_test_name` | pytest exit 5, propagated | 9.4 s |
+| [Hostile input](results/rejected-input.txt): `--repo "--upload-pack=touch /tmp/pwned"` | rejected, exit 1, no machine created | — |
+
+Wall time is measured from the Gravix API call that creates the machine to
+the one that destroys it, from a client in AWS `us-east-1`. The 3.8 s demo
+includes installing pytest inside the machine. The real-repository run spends
+about 1 s in the tests themselves and the rest in clone and dependency
+install, which is the part a template removes.
 
 ## Wiring it into GitHub
 
-One-time setup, three steps: copy `typescript/main.ts` into your repository as
-`scripts/microvm-ci.ts` (a single self-contained file — copying is the intent),
-copy `typescript/pr-ci.yml` to `.github/workflows/pr-ci.yml`, and add
-`GRAVIXLAYER_API_KEY` to your repository secrets.
+1. Copy [`typescript/main.ts`](typescript/main.ts) into your repository as
+   `scripts/microvm-ci.ts`. It is self-contained and MIT-licensed; copying it
+   is the intended use.
+2. Copy [`typescript/pr-ci.yml`](typescript/pr-ci.yml) to
+   `.github/workflows/pr-ci.yml` and set `--cmd` to your test command.
+3. Add `GRAVIXLAYER_API_KEY` to the repository's Actions secrets.
 
-The workflow's security shape is the point: the Actions runner checks out the
-repository only to reach the runner script — it never executes PR code itself.
-What it passes into the microVM is just two strings, the PR head's clone URL and
-SHA. The clone, the install, the test run — everything untrusted — happens inside
-the single-use machine, and the suite's exit code becomes the check result.
-Fork pull requests get the same isolation as everything else: there is no
-privileged runner to protect, so there is no reason to gate them, and no
-`pull_request_target` tightrope to walk.
-
-## What comes out
-
-The artifact is a real green (or honestly red) check on a real pull request,
-backed by the run log. Nightly verification of this guide produces exactly that
-and commits the transcripts to `results/` — inspect them before running anything.
-
-## Parallelism and cost
-
-Each VM exists only for the suite's duration — you pay for test time, not for
-idle runners. Matrix strategies fan out as parallel VMs, one per cell, with no
-runner pool to size; twenty parallel cells cost the same total machine-seconds
-as twenty sequential ones, compressed into the duration of one.
+The workflow triggers on `pull_request_target`, which runs the base branch's
+workflow definition with access to secrets, including for pull requests from
+forks. That trigger is normally dangerous, because a job that executes PR
+code on the runner exposes those secrets to it. This job never does: it
+checks out the *base* commit only, to reach the runner script, and hands the
+PR head's clone URL and SHA to the microVM. The values travel through `env:`
+rather than being expanded inside the script, so a crafted branch or
+repository name cannot inject shell. The job holds `contents: read` and no
+other permission.
 
 ## Tradeoffs and limitations
 
-Honest ones. Cold-start cost is real — seconds per run — and for suites measured
-in seconds it can dominate; bake dependencies into a template and boot from a
-snapshot to amortize it. There is no Docker daemon inside the VM today: suites
-that orchestrate containers (docker-compose integration tests) need the
-natively-installed equivalent, or service dependencies baked into the template.
-Caching is your design decision — the machine is empty by construction, so
-dependency caches live in the template or a mounted bucket, never in the machine.
+- **Cold start is real.** A run pays for clone and dependency install every
+  time, because the machine starts empty. For large dependency trees, build a
+  template with dependencies baked in and point `TEMPLATE` at it.
+- **No Docker daemon inside the machine.** Suites that orchestrate containers
+  (docker-compose integration tests) need their services installed natively,
+  or baked into a template.
+- **Caching is your design decision.** Nothing persists by construction, so
+  caches live in a template or a mounted bucket, never in the machine.
+- **The safety argument depends on one rule.** The workflow must never check
+  out or execute the PR head on the runner. A future step that does so would
+  turn `pull_request_target` back into its dangerous form. The comment at the
+  top of `pr-ci.yml` says this where the next editor will see it.
 
 ## Reproduction
 
@@ -117,7 +128,12 @@ dependency caches live in the template or a mounted bucket, never in the machine
 git clone https://github.com/gravixlayer/guides.git
 cd guides/ephemeral-ci/typescript
 export GRAVIXLAYER_API_KEY=...
-npm install && npm start -- --demo
+npm install
+npm start -- --demo
+npm start -- --repo https://github.com/pallets/itsdangerous.git \
+  --ref 672971d66a2ef9f85151e53283113f33d642dabd \
+  --cmd "pip install -q -e . pytest freezegun && python -m pytest -q"
+npm test        # unit tests: argument parsing and input validation
 ```
 
-Language ports (TypeScript, Go) are tracked in [../TRACKING.md](../TRACKING.md).
+Credits: [`CREDITS.md`](CREDITS.md).

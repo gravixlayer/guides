@@ -2,81 +2,104 @@
 /**
  * Run OSWorld computer-use evaluations on Gravix Layer — end-to-end harness.
  *
- * One-key contract: GRAVIXLAYER_API_KEY is the only infrastructure secret.
- * This program provisions everything else, idempotently:
+ * GRAVIXLAYER_API_KEY is the only infrastructure secret. The model under test
+ * is a parameter of the benchmark: evaluating a model needs that model's own
+ * key (OPENAI_API_KEY for gpt-*, ANTHROPIC_API_KEY for claude-*, ...), which
+ * the benchmark's agent reads. `--verify` needs no model key at all.
  *
- *   1. clones upstream OSWorld into ./_upstream if absent
- *   2. installs the Gravix provider (our original code, ../provider/)
- *   3. installs the benchmark's Python dependencies (once, marker-cached)
- *   4. builds the `osworld` template if your project does not have it
- *   5. writes a task-selection meta file and invokes the benchmark's own
- *      run.py — tasks execute inside Gravix runtimes, scores come from the
- *      benchmark's own evaluator
- *   6. collects scores, per-task recordings, and trajectories into ../results/
+ * Everything else is provisioned here, idempotently:
+ *   1. clones upstream OSWorld into ./_upstream (commit recorded in results/)
+ *   2. installs the Gravix provider (../provider/, our code) and registers it
+ *      with the benchmark's provider factory
+ *   3. creates a Python 3.10–3.12 virtualenv with the benchmark's dependencies
+ *   4. builds the desktop template once per content — its name is
+ *      `osworld-<hash>` of the Dockerfile, build script and guest server
+ *      tree, so a fixed template is never confused with a stale one
+
+ *   5. runs the benchmark's own run.py over your task selection
+ *   6. collects scores, per-task recordings and trajectories into ../results/
  *
- * The model under test is a parameter of the benchmark, not the
- * infrastructure: OSWorld's agents read OPENAI_API_KEY / ANTHROPIC_API_KEY.
- *
- *   export GRAVIXLAYER_API_KEY=...
- *   npm install && npm start                    # 3-task smoke subset
- *   npm start -- --tasks 10 --model gpt-4o
- *   npm start -- --domain chrome --envs 4       # parallel lanes
+ *   npm install && npm start -- --verify             infrastructure check, no model key
+ *   npm start                                        3 tasks, gpt-4o
+ *   npm start -- --tasks 20 --envs 4 --model claude-sonnet-4-5
+ *   npm start -- --domain chrome --observation screenshot
  *   npm start -- --clean
  */
-import { execFile, execSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync, readdirSync, statSync, copyFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { execFile, execFileSync } from "node:child_process";
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { GravixLayer } from "gravixlayer";
 
 const HERE = new URL("./", import.meta.url).pathname;
 const GUIDE = new URL("../", import.meta.url).pathname;
-const UPSTREAM = `${HERE}_upstream`;
-const RESULTS = `${GUIDE}results`;
+const UPSTREAM = join(HERE, "_upstream");
+const VENV = join(UPSTREAM, ".venv");
+const PY = join(VENV, "bin", "python");
+const RESULTS = join(GUIDE, "results");
+const RUNS = join(RESULTS, "osworld-runs");
 const OSWORLD_REPO = "https://github.com/xlang-ai/OSWorld.git";
+/** Explicit template name escape hatch — a centrally prebuilt template, for
+ *  example. When unset, the name is content-addressed (see templateName). */
+const TEMPLATE_OVERRIDE = process.env.GRAVIX_OSWORLD_TEMPLATE;
+const REGISTRATION_SENTINEL = "# gravix-provider-registration";
 
-function sh(cmd: string, cwd?: string): string {
-  console.log(`+ ${cmd}`);
-  return execSync(cmd, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] });
+export interface Options {
+  verify: boolean;
+  clean: boolean;
+  tasks: number;
+  domain?: string;
+  model: string;
+  observation: string;
+  envs: number;
+  maxSteps: number;
 }
 
-function cloneUpstream() {
-  if (existsSync(`${UPSTREAM}/desktop_env`)) return console.log("upstream OSWorld: present, reusing");
-  sh(`git clone --depth 1 ${OSWORLD_REPO} ${UPSTREAM}`);
-  writeFileSync(`${RESULTS}/upstream_commit.txt`, sh("git rev-parse HEAD", UPSTREAM).trim() + "\n");
+export function parseOptions(argv: string[]): Options {
+  const get = (k: string) => {
+    const i = argv.indexOf(k);
+    return i >= 0 ? argv[i + 1] : undefined;
+  };
+  const int = (k: string, d: number) => {
+    const v = get(k);
+    if (v === undefined) return d;
+    const n = Number.parseInt(v, 10);
+    if (!Number.isInteger(n) || n < 1) throw new Error(`${k} must be a positive integer, got ${JSON.stringify(v)}`);
+    return n;
+  };
+  const observation = get("--observation") ?? "screenshot";
+  if (!["screenshot", "a11y_tree", "screenshot_a11y_tree", "som"].includes(observation))
+    throw new Error(`--observation must be screenshot | a11y_tree | screenshot_a11y_tree | som`);
+  return {
+    verify: argv.includes("--verify"),
+    clean: argv.includes("--clean"),
+    tasks: argv.includes("--ci") ? 1 : int("--tasks", 3),
+    domain: get("--domain"),
+    model: get("--model") ?? "gpt-4o",
+    observation,
+    envs: int("--envs", 1),
+    maxSteps: int("--max-steps", 15),
+  };
 }
 
-function installProvider() {
-  const dest = `${UPSTREAM}/desktop_env/providers/gravix`;
-  mkdirSync(dest, { recursive: true });
-  cpSync(`${GUIDE}provider`, dest, { recursive: true });
-  const init = `${UPSTREAM}/desktop_env/providers/__init__.py`;
-  if (existsSync(init) && !readFileSync(init, "utf-8").includes("gravix"))
-    appendFileSync(init, "\nfrom desktop_env.providers.gravix.provider import GravixProvider\n");
-  console.log("provider installed into upstream tree");
+/** The environment variable the benchmark's agent reads for a model family. */
+export function modelKeyEnv(model: string): string | undefined {
+  if (/^(gpt|o\d|chatgpt|computer-use)/i.test(model)) return "OPENAI_API_KEY";
+  if (/^claude/i.test(model)) return "ANTHROPIC_API_KEY";
+  if (/^gemini/i.test(model)) return "GOOGLE_API_KEY";
+  if (/^qwen/i.test(model)) return "DASHSCOPE_API_KEY";
+  return undefined;
 }
 
-function ensurePythonDeps() {
-  const marker = `${UPSTREAM}/.deps_installed`;
-  if (existsSync(marker)) return;
-  sh(`python3 -m pip install -q -r requirements.txt`, UPSTREAM);
-  sh(`python3 -m pip install -q gravixlayer`);
-  writeFileSync(marker, "ok\n");
-  console.log("python dependencies installed");
+/** Parse `Python 3.12.7` → [3, 12]; anything else → undefined. */
+export function parsePythonVersion(out: string): [number, number] | undefined {
+  const m = /Python (\d+)\.(\d+)/.exec(out);
+  return m ? [Number(m[1]), Number(m[2])] : undefined;
 }
 
-async function ensureTemplate(client: GravixLayer) {
-  const name = process.env.GRAVIX_OSWORLD_TEMPLATE ?? "osworld";
-  try {
-    const list = (await client.templates.list()) as unknown;
-    const arr = Array.isArray(list) ? list : ((list as { templates?: { name: string }[] }).templates ?? []);
-    if (arr.some((t: { name: string }) => t.name === name)) return console.log(`template ${name}: exists, reusing`);
-  } catch { /* listing must never block a build attempt */ }
-  console.log(`template ${name}: building — the one slow step, reused permanently after`);
-  sh(`python3 -m desktop_env.providers.gravix.build_template --name ${name}`, UPSTREAM);
-}
+export const supportedPython = ([maj, min]: [number, number]) => maj === 3 && min >= 10 && min <= 12;
 
-/** The benchmark selects tasks through a meta file: {domain: [task_id, ...]}.
- *  We write our subset in exactly that format — no invented flags. */
+/** Deterministic, sorted task selection in the benchmark's meta-file shape. */
 export function selectTasks(all: Record<string, string[]>, limit: number, domain?: string): Record<string, string[]> {
   const sel: Record<string, string[]> = {};
   let remaining = limit;
@@ -90,110 +113,247 @@ export function selectTasks(all: Record<string, string[]>, limit: number, domain
   return sel;
 }
 
-function writeSelection(limit: number, domain?: string): Record<string, string[]> {
-  const all = JSON.parse(readFileSync(`${UPSTREAM}/evaluation_examples/test_all.json`, "utf-8")) as Record<string, string[]>;
-  const sel = selectTasks(all, limit, domain);
-  writeFileSync(`${UPSTREAM}/evaluation_examples/gravix_subset.json`, JSON.stringify(sel, null, 2) + "\n");
-  return sel;
+/** Round-robin a selection into at most `lanes` independent meta files. */
+export function shard(selection: Record<string, string[]>, lanes: number): Record<string, string[]>[] {
+  const flat = Object.entries(selection).flatMap(([dom, ids]) => ids.map((id) => [dom, id] as const));
+  const shards: Record<string, string[]>[] = Array.from({ length: Math.max(1, Math.min(lanes, flat.length)) }, () => ({}));
+  flat.forEach(([dom, id], i) => (shards[i % shards.length][dom] ??= []).push(id));
+  return shards;
 }
 
-/** Scores and artifacts land at
- *  <result_dir>/<action_space>/<observation_type>/<model>/<domain>/<task_id>/
- *  with result.txt (score), recording.mp4, traj.jsonl. Walk and collect. */
-function collectResults(model: string): { scores: Record<string, number>; artifacts: number } {
-  const root = join(RESULTS, "osworld-runs");
-  const scores: Record<string, number> = {};
-  let artifacts = 0;
-  const videoDir = join(RESULTS, "videos");
-  mkdirSync(videoDir, { recursive: true });
-  const walk = (dir: string): void => {
-    if (!existsSync(dir)) return;
-    for (const entry of readdirSync(dir)) {
-      const p = join(dir, entry);
-      if (!statSync(p).isDirectory()) continue;
-      if (existsSync(join(p, "result.txt"))) {
-        const parts = p.split("/");
-        const key = `${parts[parts.length - 2]}/${parts[parts.length - 1]}`;
-        const raw = readFileSync(join(p, "result.txt"), "utf-8").trim();
-        const score = parseFloat(raw);
-        scores[key] = Number.isFinite(score) ? score : -1;
-        if (existsSync(join(p, "recording.mp4"))) {
-          copyFileSync(join(p, "recording.mp4"), join(videoDir, `${parts[parts.length - 2]}--${parts[parts.length - 1]}.mp4`));
-          artifacts++;
-        }
-        if (existsSync(join(p, "traj.jsonl"))) {
-          copyFileSync(join(p, "traj.jsonl"), join(videoDir, `${parts[parts.length - 2]}--${parts[parts.length - 1]}.traj.jsonl`));
-        }
-      } else walk(p);
+/** Run a step with its output streamed — long steps (dependency install,
+ *  template build, the benchmark itself) show progress as it happens. */
+function run(cmd: string, args: string[], cwd?: string): void {
+  console.log(`+ ${cmd} ${args.join(" ")}`);
+  execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: process.env });
+}
+
+function capture(cmd: string, args: string[], cwd?: string): string {
+  return execFileSync(cmd, args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "inherit"] }).trim();
+}
+
+function cloneUpstream(): void {
+  if (existsSync(join(UPSTREAM, "desktop_env"))) return console.log("upstream OSWorld: present, reusing");
+  run("git", ["clone", "--quiet", "--depth", "1", OSWORLD_REPO, UPSTREAM]);
+}
+
+/** The benchmark's environment keeps an allowlist of providers whose
+ *  machines start every episode clean. A Gravix revert restores a fresh
+ *  runtime, so `gravix` belongs in it — the same one-word change the
+ *  provider's upstream contribution makes. Throws if the layout moved. */
+export function markCleanStateProvider(src: string): string {
+  if (/provider_name in \{[^}]*"gravix"/.test(src)) return src;
+  const patched = src.replace(/(self\.provider_name in \{)("docker")/, '$1"gravix", $2');
+  if (patched === src) throw new Error("upstream DesktopEnv no longer has the clean-state provider set this harness extends — pin an older OSWorld commit");
+  return patched;
+}
+
+/** Hash a directory tree deterministically: sorted entries, relative path
+ *  then content, so the digest depends on exactly what the build copies in. */
+export function hashTree(dir: string, hash: ReturnType<typeof createHash>, rel = ""): void {
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const p = join(dir, entry.name);
+    const r = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) hashTree(p, hash, r);
+    else if (entry.isFile()) {
+      hash.update(r);
+      hash.update(readFileSync(p));
     }
-  };
-  walk(root);
-  return { scores, artifacts };
+  }
 }
 
-async function main() {
-  if (!process.env.GRAVIXLAYER_API_KEY) throw new Error("GRAVIXLAYER_API_KEY is not set — the one required secret.");
-  const a = process.argv.slice(2);
-  const get = (k: string, d: string) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : d; };
-  if (a.includes("--clean")) { rmSync(UPSTREAM, { recursive: true, force: true }); return console.log("upstream clone removed"); }
-  mkdirSync(RESULTS, { recursive: true });
-  cloneUpstream();
-  installProvider();
-  ensurePythonDeps();
-  const client = new GravixLayer();
-  await ensureTemplate(client);
+/** The template is content-addressed: its name derives from everything the
+ *  build bakes in — the Dockerfile, the build script and the guest server
+ *  tree copied out of the upstream checkout. Any change to those produces a
+ *  new template name, so a stale template is never silently reused; no change
+ *  means the existing template is reused exactly, which is what makes the
+ *  one slow step idempotent. */
+export function templateName(providerDir: string, serverDir: string): string {
+  const hash = createHash("sha256");
+  for (const f of ["osworld.Dockerfile", "build_template.py"]) hash.update(readFileSync(join(providerDir, f)));
+  hashTree(serverDir, hash);
+  return `osworld-${hash.digest("hex").slice(0, 8)}`;
+}
 
-  const limit = a.includes("--ci") ? 1 : parseInt(get("--tasks", "3"), 10);
-  const domain = get("--domain", "") || undefined;
-  const model = get("--model", "gpt-4o");
-  const envs = get("--envs", "1");
-  const selection = writeSelection(limit, domain);
-  const domains = Object.keys(selection);
-  if (!domains.length) throw new Error("no tasks selected — check --domain");
-  console.log(`selection: ${JSON.stringify(selection)}`);
+/** Copy the provider in and wrap the benchmark's factory so `gravix`
+ *  resolves — appended once, independent of upstream's factory layout. */
+function installProvider(): void {
+  cpSync(join(GUIDE, "provider"), join(UPSTREAM, "desktop_env", "providers", "gravix"), { recursive: true });
+  copyFileSync(join(GUIDE, "verify", "verify_tasks.py"), join(UPSTREAM, "gravix_verify_tasks.py"));
+  const envPy = join(UPSTREAM, "desktop_env", "desktop_env.py");
+  writeFileSync(envPy, markCleanStateProvider(readFileSync(envPy, "utf-8")));
+  const init = join(UPSTREAM, "desktop_env", "providers", "__init__.py");
+  const src = readFileSync(init, "utf-8");
+  if (src.includes(REGISTRATION_SENTINEL) || /provider_name\s*==\s*["']gravix["']/.test(src)) return;
+  appendFileSync(init, `
+${REGISTRATION_SENTINEL}
+_upstream_create_vm_manager_and_provider = create_vm_manager_and_provider
 
-  // Parallelism: upstream run.py is single-environment, so lanes are separate
-  // processes over round-robin shards of the selection — the provider mints
-  // independent local ports per runtime, so lanes never collide.
-  const lanes = Math.max(1, parseInt(envs, 10));
-  const flat: [string, string][] = [];
-  for (const dom of domains) for (const t of selection[dom]) flat.push([dom, t]);
-  const shards: Record<string, string[]>[] = Array.from({ length: Math.min(lanes, flat.length) }, () => ({}));
-  flat.forEach(([dom, task], i) => {
-    const shard = shards[i % shards.length];
-    (shard[dom] ??= []).push(task);
-  });
-  await Promise.all(shards.map((shard, i) => new Promise<void>((resolve, reject) => {
-    const meta = `evaluation_examples/gravix_shard_${i}.json`;
-    writeFileSync(`${UPSTREAM}/${meta}`, JSON.stringify(shard, null, 2) + "\n");
-    const child = execFile("python3", [
-      "run.py",
-      "--provider_name", "gravix",
-      "--headless", "True",
-      "--test_all_meta_path", meta,
-      "--domain", "all",
-      "--model", model,
-      "--result_dir", join(RESULTS, "osworld-runs"),
-    ], { cwd: UPSTREAM, env: { ...process.env, GRAVIX_OSWORLD_TEMPLATE: process.env.GRAVIX_OSWORLD_TEMPLATE ?? "osworld" } },
-      (err) => (err ? reject(new Error(`lane ${i} failed: ${err.message}`)) : resolve()));
+
+def create_vm_manager_and_provider(provider_name: str, region: str, use_proxy: bool = False):
+    if provider_name.lower().strip() == "gravix":
+        from desktop_env.providers.gravix.manager import GravixVMManager
+        from desktop_env.providers.gravix.provider import GravixProvider
+        return GravixVMManager(), GravixProvider(region)
+    return _upstream_create_vm_manager_and_provider(provider_name, region, use_proxy)
+`);
+  console.log("provider installed and registered");
+}
+
+function findPython(): string | undefined {
+  for (const bin of ["python3.12", "python3.11", "python3.10", "python3"]) {
+    try {
+      const v = parsePythonVersion(capture(bin, ["--version"]));
+      if (v && supportedPython(v)) return bin;
+    } catch {
+      // not installed — try the next candidate
+    }
+  }
+  return undefined;
+}
+
+function hasUv(): boolean {
+  try {
+    execFileSync("uv", ["--version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A dedicated virtualenv: the benchmark pins torch and friends to versions
+ *  that need Python 3.10–3.12, and modern distros forbid system-wide pip. */
+function ensurePythonEnv(): void {
+  const marker = join(VENV, ".gravix-deps-installed");
+  if (existsSync(marker)) return console.log("python environment: present, reusing");
+  if (!existsSync(PY)) {
+    const base = findPython();
+    if (base) run(base, ["-m", "venv", VENV]);
+    else if (hasUv()) run("uv", ["venv", "--seed", "--python", "3.12", VENV]);
+    else throw new Error("need Python 3.10–3.12 on PATH, or uv (https://docs.astral.sh/uv/) to provision it");
+  }
+  run(PY, ["-m", "pip", "install", "--quiet", "--upgrade", "pip"]);
+  run(PY, ["-m", "pip", "install", "--quiet", "-r", "requirements.txt", "gravixlayer"], UPSTREAM);
+  writeFileSync(marker, "ok\n");
+  console.log("python environment: ready");
+}
+
+async function ensureTemplate(template: string): Promise<void> {
+  const { templates } = await new GravixLayer().templates.list();
+  if (templates.some((t) => t.name === template)) return console.log(`template ${template}: exists, reusing`);
+  console.log(`template ${template}: building — the one slow step, reused until the content changes`);
+  run(PY, ["-m", "desktop_env.providers.gravix.build_template", "--name", template], UPSTREAM);
+}
+
+function runLane(meta: string, o: Options): Promise<void> {
+  const args = [
+    "run.py", "--provider_name", "gravix", "--headless",
+    "--test_all_meta_path", meta, "--model", o.model, "--observation_type", o.observation,
+    "--max_steps", String(o.maxSteps), "--result_dir", RUNS,
+  ];
+  return new Promise((resolve, reject) => {
+    const child = execFile(PY, args, { cwd: UPSTREAM, env: process.env, maxBuffer: 1 << 30 }, (err) =>
+      err ? reject(new Error(`${meta}: ${err.message}`)) : resolve());
     child.stdout?.pipe(process.stdout);
     child.stderr?.pipe(process.stderr);
-  })));
+  });
+}
 
-  const { scores, artifacts } = collectResults(model);
+/** Walk <result_dir>/<action_space>/<observation>/<model>/<domain>/<task>/ —
+ *  the benchmark writes result.txt, recording.mp4 and traj.jsonl per task. */
+function collect(o: Options): Record<string, unknown> {
+  const videos = join(RESULTS, "videos");
+  mkdirSync(videos, { recursive: true });
+  const scores: Record<string, number> = {};
+  let recorded = 0;
+  const walk = (dir: string): void => {
+    for (const entry of existsSync(dir) ? readdirSync(dir) : []) {
+      const p = join(dir, entry);
+      if (!statSync(p).isDirectory()) continue;
+      if (!existsSync(join(p, "result.txt"))) {
+        walk(p);
+        continue;
+      }
+      const [domain, task] = p.split("/").slice(-2);
+      const score = Number.parseFloat(readFileSync(join(p, "result.txt"), "utf-8"));
+      scores[`${domain}/${task}`] = Number.isFinite(score) ? score : -1;
+      for (const [src, suffix] of [["recording.mp4", ".mp4"], ["traj.jsonl", ".traj.jsonl"]] as const)
+        if (existsSync(join(p, src))) {
+          copyFileSync(join(p, src), join(videos, `${domain}--${task}${suffix}`));
+          if (src === "recording.mp4") recorded++;
+        }
+    }
+  };
+  walk(join(RUNS, "pyautogui", o.observation, o.model));
   const scored = Object.values(scores).filter((s) => s >= 0);
-  const summary = {
-    model,
-    tasks_attempted: Object.keys(scores).length,
+  return {
+    model: o.model,
+    observation: o.observation,
+    max_steps: o.maxSteps,
     tasks_scored: scored.length,
-    mean_score: scored.length ? +(scored.reduce((x, y) => x + y, 0) / scored.length).toFixed(4) : null,
-    videos_collected: artifacts,
+    success_rate: scored.length ? Number((scored.reduce((a, b) => a + b, 0) / scored.length).toFixed(4)) : null,
+    recordings: recorded,
+    upstream_commit: capture("git", ["rev-parse", "HEAD"], UPSTREAM),
     ran_at: new Date().toISOString(),
     scores,
   };
-  writeFileSync(join(RESULTS, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
-  console.log(`summary: ${JSON.stringify({ ...summary, scores: undefined })}`);
-  console.log(`artifacts: results/videos/ (${artifacts} recordings), results/osworld-runs/ (full harness output)`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(`error: ${e instanceof Error ? e.message : e}`); process.exit(1); });
+async function main(): Promise<void> {
+  if (!process.env.GRAVIXLAYER_API_KEY) throw new Error("GRAVIXLAYER_API_KEY is not set — the one required infrastructure secret.");
+  const o = parseOptions(process.argv.slice(2));
+  if (o.clean) {
+    rmSync(UPSTREAM, { recursive: true, force: true });
+    return console.log("upstream clone and virtualenv removed; the template is server-side and kept");
+  }
+  const keyEnv = modelKeyEnv(o.model);
+  if (!o.verify && keyEnv && !process.env[keyEnv])
+    throw new Error(`model ${o.model} needs ${keyEnv} — the benchmark's agent calls the model directly. Run --verify to check the infrastructure without one.`);
+
+  mkdirSync(RESULTS, { recursive: true });
+  cloneUpstream();
+  installProvider();
+  // Content-addressed unless the operator pinned a name explicitly. Every
+  // child (template build, smoke test, benchmark lanes) resolves the
+  // template from this variable — set it once, here.
+  const template = TEMPLATE_OVERRIDE ?? templateName(
+    join(UPSTREAM, "desktop_env", "providers", "gravix"),
+    join(UPSTREAM, "desktop_env", "server"),
+  );
+  process.env.GRAVIX_OSWORLD_TEMPLATE = template;
+  ensurePythonEnv();
+  await ensureTemplate(template);
+
+  if (o.verify) {
+    // 1. Provider lifecycle: allocate → start → screenshot → accessibility
+    //    tree → snapshot revert onto a fresh runtime → kill.
+    run(PY, ["-m", "desktop_env.providers.gravix.smoke_test"], UPSTREAM);
+    // 2. Real tasks through the benchmark's own environment and evaluator,
+    //    recorded: no-op (expect 0), scripted completion (expect 1),
+    //    infeasible answered FAIL (expect 1).
+    run(PY, ["gravix_verify_tasks.py", join(RESULTS, "verify")], UPSTREAM);
+    return console.log("verify: infrastructure OK — results/verify/");
+  }
+
+  const all = JSON.parse(readFileSync(join(UPSTREAM, "evaluation_examples", "test_all.json"), "utf-8")) as Record<string, string[]>;
+  const selection = selectTasks(all, o.tasks, o.domain);
+  if (!Object.keys(selection).length) throw new Error(`no tasks selected — unknown --domain ${JSON.stringify(o.domain)}`);
+  const lanes = shard(selection, o.envs);
+  console.log(`selection: ${JSON.stringify(selection)} across ${lanes.length} lane(s)`);
+  await Promise.all(lanes.map((s, i) => {
+    const meta = join("evaluation_examples", `gravix_lane_${i}.json`);
+    writeFileSync(join(UPSTREAM, meta), `${JSON.stringify(s, null, 2)}\n`);
+    return runLane(meta, o);
+  }));
+
+  const summary = collect(o);
+  writeFileSync(join(RESULTS, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+  console.log(`summary: ${JSON.stringify({ ...summary, scores: undefined })}`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((e: unknown) => {
+    console.error(`error: ${e instanceof Error ? e.message : String(e)}`);
+    process.exit(1);
+  });
+}

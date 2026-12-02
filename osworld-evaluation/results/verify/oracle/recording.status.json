@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "attempt_id": "78f17e48c2a14a439feb897e8cd56cd8",
+  "start_state": "started",
+  "stop_state": "stopped",
+  "coverage": "unknown",
+  "server": {
+    "backend": "stderr-file",
+    "build_id": "696bf8a799594a498a0c673da5447068c74825b6d8fa5020d51ddfbedc1e7ef2",
+    "pid": 1302,
+    "status": "current",
+    "updated": false
+  },
+  "artifacts": {
+    "video": {
+      "path": "/home/ubuntu/gtest/guides/osworld-evaluation/results/verify/oracle/recording.mp4",
+      "bytes": 3027289,
+      "sha256": "0f12d4534e3e939e3151c04d2d3a3675efc900bd28f145e725b3ca7620a5a27b",
+      "state": "downloaded"
+    },
+    "recording.json": {
+      "path": "/home/ubuntu/gtest/guides/osworld-evaluation/results/verify/oracle/recording-artifacts/78f17e48c2a14a439feb897e8cd56cd8/recording.json",
+      "bytes": 852,
+      "sha256": "af272c167b9cdd483ad7eaae52d6af1c95aec94e6a23fc745e7ffea26d377405",
+      "state": "downloaded"
+    },
+    "ffmpeg.log": {
+      "path": "/home/ubuntu/gtest/guides/osworld-evaluation/results/verify/oracle/recording-artifacts/78f17e48c2a14a439feb897e8cd56cd8/ffmpeg.log",
+      "bytes": 104,
+      "sha256": "eda6d7d32ec855c2c52e36ce14860dec0faf6b472da198d3153822855ba18307",
+      "state": "downloaded"
+    }
+  },
+  "events": [],
+  "recording": {
+    "command": [
+      "ffmpeg",
+      "-y",
+      "-nostdin",
+      "-nostats",
+      "-loglevel",
+      "warning",
+      "-f",
+      "x11grab",
+      "-draw_mouse",
+      "1",
+      "-s",
+      "1920x1080",
+      "-i",
+      ":0.0",
+      "-c:v",
+      "libx264",
+      "-r",
+      "30",
+      "/tmp/osworld-recording-h138bhng/recording.mp4"
+    ],
+    "log_path": "/tmp/osworld-recording-h138bhng/ffmpeg.log",
+    "metadata_path": "/tmp/osworld-recording-h138bhng/recording.json",
+    "pid": 1906,
+    "recording_id": "osworld-recording-h138bhng",
+    "started_at": 1796209859.4713385,
+    "status": "recording",
+    "video_path": "/tmp/osworld-recording-h138bhng/recording.mp4"
+  },
+  "diagnostics_state": "archived",
+  "finished_at": 1796210027.1954627
+}

@@ -1,17 +1,21 @@
-# GitHub Actions workflow for ephemeral CI.
+# Ephemeral CI: every pull request's tests run in a fresh microVM.
 #
-# Setup (one time):
-#   1. copy main.ts from this guide into your repository as scripts/microvm-ci.ts
-#      (it is a single self-contained file, MIT-licensed — copying is the intent)
-#   2. copy this file to .github/workflows/pr-ci.yml
-#   3. add GRAVIXLAYER_API_KEY to your repository secrets
+# Setup:
+#   1. copy main.ts from this guide to scripts/microvm-ci.ts in your repository
+#   2. copy this file to .github/workflows/pr-ci.yml and set TEST_CMD
+#   3. add GRAVIXLAYER_API_KEY to the repository's Actions secrets
 #
-# Every pull request's tests then run inside a fresh microVM created for that
-# run and destroyed afterwards. The Actions runner never executes PR code —
-# it only passes the PR head's clone URL and SHA into the microVM.
+# Why pull_request_target is safe here: it runs the *base* branch's workflow
+# with access to secrets, which is normally dangerous because a job that
+# executes PR code would expose them. This job never executes PR code on the
+# runner. It checks out the base commit only, to reach the runner script, and
+# hands the PR head's clone URL and SHA to a microVM, where the clone, the
+# install and the tests run. Pull requests from forks are covered too.
+# Do not add a step that checks out or runs the PR head on the runner.
 name: pr-ci
 on:
-  pull_request:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
@@ -20,16 +24,18 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4   # for the runner script only; PR code is never executed here
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-      - run: npm install --no-save gravixlayer tsx
+          node-version: "22"
+      - run: npm install --no-save gravixlayer@^0.1.57 tsx@^4.19.2
       - name: Test PR head inside an ephemeral microVM
         env:
           GRAVIXLAYER_API_KEY: ${{ secrets.GRAVIXLAYER_API_KEY }}
-        run: |
-          npx tsx scripts/microvm-ci.ts \
-            --repo "${{ github.event.pull_request.head.repo.clone_url }}" \
-            --ref "${{ github.event.pull_request.head.sha }}" \
-            --cmd "python -m pytest -q"
+          PR_REPO: ${{ github.event.pull_request.head.repo.clone_url }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+          TEST_CMD: python -m pytest -q
+        run: npx tsx scripts/microvm-ci.ts --repo "$PR_REPO" --ref "$PR_SHA" --cmd "$TEST_CMD"

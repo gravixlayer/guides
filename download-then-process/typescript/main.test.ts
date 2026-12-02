@@ -37,7 +37,7 @@ test("analyzer is valid Python and correct on fixture data", () => {
   const dir = pyCompile("analyze.py", ANALYZER);
   writeFileSync(join(dir, "report-1.csv"), "invoice_id,vendor,amount,status\nINV-1,acme,100.0,paid\nINV-2,acme,50.0,pending\n");
   writeFileSync(join(dir, "report-2.csv"), "invoice_id,vendor,amount,status\nINV-3,globex,200.0,overdue\n");
-  const out = JSON.parse(execFileSync("python3", [join(dir, "analyze.py"), dir], { encoding: "utf-8" }));
+  const out = JSON.parse(execFileSync("python3", [join(dir, "analyze.py"), join(dir, "report-1.csv"), join(dir, "report-2.csv")], { encoding: "utf-8" }));
   assert.equal(out.invoices, 3);
   assert.equal(out.total_amount, 350);
   assert.deepEqual(out.by_status, { paid: 1, pending: 1, overdue: 1 });

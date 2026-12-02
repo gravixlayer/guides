@@ -9,7 +9,7 @@ your possession.
 *Gravix Layer engineering — December 2026*
 *Repository: you are in it — `osworld-evaluation/` — everything below runs from here.*
 
-**Contents** · [The problem](#the-problem) · [What a runtime replaces](#what-a-runtime-replaces) · [How the pieces connect](#how-the-pieces-connect) · [Running it](#running-it) · [What comes out](#what-comes-out) · [Parallel execution](#parallel-execution) · [Tradeoffs and limitations](#tradeoffs-and-limitations) · [Reproduction and citation](#reproduction-and-citation)
+**Contents** · [The problem](#the-problem) · [What a runtime replaces](#what-a-runtime-replaces) · [How the pieces connect](#how-the-pieces-connect) · [Running it](#running-it) · [What comes out](#what-comes-out) · [Verified without a model](#verified-without-a-model) · [Parallel execution](#parallel-execution) · [Tradeoffs and limitations](#tradeoffs-and-limitations) · [Reproduction and citation](#reproduction-and-citation)
 
 ## The problem
 
@@ -116,8 +116,59 @@ every screenshot-action pair the agent produced — are the raw material of
 agent training and failure analysis; most eval harnesses discard them, this
 one keeps them per task.
 
-Measured numbers from our verification runs are committed to this directory as
-they are produced; we do not print numbers we have not measured.
+## Verified without a model
+
+A benchmark harness you cannot trust is worse than none, so this guide ships
+its own proof. `npm start -- --verify` runs no model at all: it checks the
+infrastructure end to end through the benchmark's own environment and
+evaluator, using three scripted probes against real benchmark tasks. The
+committed output of the run of 2 December 2026 is in
+[`results/verify/`](results/verify/) — every number below is read from it,
+not written by hand.
+
+**Probe one — the evaluator rejects inaction.** On the VS Code word-wrap
+task the probe answers `DONE` having done nothing. The evaluator scored it
+**0.0**, as it must. ([recording](results/verify/noop/recording.mp4))
+
+**Probe two — the evaluator accepts real completion.** On the same task the
+probe performs the correct actions through the benchmark's action channel —
+dismiss the first-run dialogs exactly where a person clicks, open the user
+settings JSON through the command palette, paste the setting, save — and the
+evaluator scored it **1.0**. The [164-second recording](results/verify/oracle/recording.mp4)
+shows the whole episode; the [step screenshots](results/verify/oracle/) show
+each stage. This is the load-bearing proof: input synthesis, the desktop,
+the filesystem and the evaluator's file checks all agree, end to end.
+
+**Probe three — infeasible means infeasible.** On a task that asks for
+Bluetooth on a machine with none, the probe answers `FAIL` — what a correct
+agent should answer — and the evaluator scores it **1.0**. A harness that
+scores infeasible tasks wrong punishes honest agents; this one does not.
+
+All three episodes booted from the same restored snapshot. The probe verdicts:
+
+| Probe | Task | Actions | Score | Expected | Verdict |
+|---|---|---:|---:|---:|---|
+| noop | vs_code/276cc624 | 1 | 0.0 | 0.0 | pass |
+| oracle | vs_code/276cc624 | 7 | 1.0 | 1.0 | pass |
+| infeasible | os/b3d4a89c | 1 | 1.0 | 1.0 | pass |
+
+The provider-level smoke test — full transcript in
+[`results/verify/smoke-transcript.txt`](results/verify/smoke-transcript.txt) —
+measured the machine lifecycle underneath, client in AWS `us-east-1`:
+
+```
+[PASS] allocate: runtime … in 0.2s
+[PASS] start: tunnel + server ready in 4.1s
+[PASS] screenshot: 1261 KB PNG
+[PASS] accessibility: HTTP 200, 165748 bytes
+[PASS] revert: fresh runtime … in 0.3s
+[PASS] old-runtime-teardown: … -> status=terminated
+```
+
+Allocation is a fifth of a second because the template is a snapshot, not a
+build. Revert — a fresh, byte-identical machine per task, memory included —
+is three tenths. Those two numbers are the whole economics of parallel
+evaluation: a lane costs seconds, not minutes.
 
 ## Parallel execution
 
@@ -131,13 +182,21 @@ independent, so a 369-task full evaluation parallelizes as far as you let it.
 
 ## Tradeoffs and limitations
 
-Honest ones. First runs pay the template build once. Snapshot restore replaces
-the runtime rather than rolling it back in place — the fresh machine is a new
-allocation, which is more isolation than in-place revert and costs a few seconds
-per task. The benchmark's Windows/macOS tasks are out of scope: our desktop is
-Linux today. And a benchmark score is evidence about an agent, not a guarantee —
-OSWorld-Verified exists precisely because task quality varies; read results
-accordingly.
+Honest ones. First runs pay the template build once — about ten minutes,
+content-addressed: the template's name is a hash of everything baked into
+it, so a fix never masquerades as the template you already have, and an
+unchanged build is never repeated. Snapshot restore replaces the runtime
+rather than rolling it back in place — the fresh machine is a new
+allocation, which is more isolation than in-place revert and costs a few
+seconds per task. Current VS Code shows a first-run onboarding flow that the
+older builds in OSWorld's reference images did not; agents see it exactly as
+a person would on a fresh install, and the oracle probe in
+[`verify/verify_tasks.py`](verify/verify_tasks.py) demonstrates clearing it — but
+scores on VS Code tasks are not strictly comparable with runs against the
+reference images. The benchmark's Windows/macOS tasks are out of scope: our
+desktop is Linux today. And a benchmark score is evidence about an agent,
+not a guarantee — OSWorld-Verified exists precisely because task quality
+varies; read results accordingly.
 
 ## Reproduction and citation
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseArgs, DEMO_PROJECT } from "./main.js";
+import { parseArgs, validateRepo, validateRef, DEMO_PROJECT } from "./main.js";
 
 test("parseArgs: demo mode needs no repo", () => {
   const a = parseArgs(["--demo"]);
@@ -9,20 +9,31 @@ test("parseArgs: demo mode needs no repo", () => {
 });
 
 test("parseArgs: repo/ref/cmd are captured", () => {
-  const a = parseArgs(["--repo", "https://x/y.git", "--ref", "abc123", "--cmd", "npm test"]);
-  assert.equal(a.repo, "https://x/y.git");
-  assert.equal(a.ref, "abc123");
-  assert.equal(a.cmd, "npm test");
-  assert.equal(a.demo, false);
+  const a = parseArgs(["--repo", "https://github.com/o/r.git", "--ref", "abc123", "--cmd", "npm test"]);
+  assert.deepEqual(a, { demo: false, repo: "https://github.com/o/r.git", ref: "abc123", cmd: "npm test" });
+});
+
+test("validateRepo accepts https and ssh remotes", () => {
+  assert.equal(validateRepo("https://github.com/pallets/itsdangerous.git"), "https://github.com/pallets/itsdangerous.git");
+  assert.equal(validateRepo("git@github.com:o/r.git"), "git@github.com:o/r.git");
+});
+
+test("validateRepo rejects option injection and shell metacharacters", () => {
+  for (const bad of ["--upload-pack=touch /tmp/x", "https://x/y.git; rm -rf /", "file:///etc", "https://x/$(id)", ""])
+    assert.throws(() => validateRepo(bad), /invalid --repo/);
+});
+
+test("validateRef accepts SHAs and ref names", () => {
+  assert.equal(validateRef("672971d66a2ef9f85151e53283113f33d642dabd"), "672971d66a2ef9f85151e53283113f33d642dabd");
+  assert.equal(validateRef("release/1.2"), "release/1.2");
+});
+
+test("validateRef rejects option-like and traversal refs", () => {
+  for (const bad of ["--orphan", "-b", "a..b", "x;id", "a b", ""]) assert.throws(() => validateRef(bad), /invalid --ref/);
 });
 
 test("demo project is a complete runnable pytest suite", () => {
-  const paths = Object.keys(DEMO_PROJECT);
-  assert.ok(paths.includes("app/calc.py"), "module present");
-  assert.ok(paths.includes("app/test_calc.py"), "tests present");
-  assert.ok(paths.includes("app/requirements.txt"), "deps present");
-  assert.match(DEMO_PROJECT["app/test_calc.py"], /from calc import/);
-  assert.match(DEMO_PROJECT["app/requirements.txt"], /pytest==\d/);
-  for (const [p, content] of Object.entries(DEMO_PROJECT))
-    assert.ok(content.length > 10, `${p} is non-trivial`);
+  assert.deepEqual(Object.keys(DEMO_PROJECT).sort(), ["calc.py", "requirements.txt", "test_calc.py"]);
+  assert.match(DEMO_PROJECT["test_calc.py"], /from calc import/);
+  assert.match(DEMO_PROJECT["requirements.txt"], /pytest==\d/);
 });

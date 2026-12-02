@@ -577,6 +577,22 @@ RUN printf '%s\n' \
         > /etc/systemd/system/desktop-session.service \
     && chown user:user /var/lib/desktop/Xauthority
 
+# The benchmark contract: the agent's actions reach the guest as
+# `python -c ...` spawned by the server, and task setup/getter commands run
+# through the same process. In upstream OSWorld machines those names resolve
+# to the interpreter that owns the task tooling (pyautogui, Xlib, …) — here
+# the system python at /usr/bin. systemd units do not inherit the image's
+# ENV PATH, so without a pin the server unit's default PATH resolves bare
+# `python` to the image's modern /usr/local/bin interpreter, which has none
+# of the tooling. This shim dir redirects only the python/pip names; every
+# other command resolves exactly as before.
+RUN install -d /opt/osworld/bin \
+    && ln -s /usr/bin/python3 /opt/osworld/bin/python \
+    && ln -s /usr/bin/python3 /opt/osworld/bin/python3 \
+    && printf '#!/bin/sh\nexec /usr/bin/python3 -m pip "$@"\n' > /opt/osworld/bin/pip \
+    && cp /opt/osworld/bin/pip /opt/osworld/bin/pip3 \
+    && chmod +x /opt/osworld/bin/pip /opt/osworld/bin/pip3
+
 # The OSWorld and human-view units, in the same idiom as the units above.
 RUN printf '%s\n' \
         '[Unit]' \
@@ -595,6 +611,7 @@ RUN printf '%s\n' \
         'Environment="XDG_SESSION_TYPE=x11"' \
         'Environment="DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"' \
         'Environment="XDG_RUNTIME_DIR=/run/user/1000"' \
+        'Environment="PATH=/opt/osworld/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"' \
         'Restart=on-failure' \
         'RestartSec=5s' \
         '' \

@@ -1,114 +1,187 @@
 # When the file you need is behind a login, and the analysis needs a computer
 
-You finish this guide with an agent that signs into a web portal, downloads the
-files your business runs on, and processes them — inside one machine, end to
-end. No export-then-import, no second system, no file ever crossing a network
-you manage. The artifact you hold is the produced dataset itself.
+You finish this guide with an agent that signs into a web portal, downloads
+the reports a business runs on, and turns them into a dataset — inside one
+machine. There is no export-then-import step, no second system, and no file
+crossing a network you manage. What you hold at the end is the dataset.
 
-*Gravix Layer engineering — December 2026 · Repository: `download-then-process/`*
-
-**Contents** · [The problem](#the-problem) · [One machine, two planes](#one-machine-two-planes) · [The demo](#the-demo) · [Running it](#running-it) · [What comes out](#what-comes-out) · [Making it real](#making-it-real) · [Tradeoffs and limitations](#tradeoffs-and-limitations) · [Reproduction](#reproduction)
-
-## The problem
-
-A large fraction of business data does not have an API. Invoices, claims,
-statements, shipping manifests — they live behind login forms in portals built
-for humans, and the export is a file, not a webhook. The automation pattern this
-forces is a relay race: one system drives a browser and downloads the file,
-another system receives it, a third computes on it. Every handoff is glue code,
-a credential in one more place, and a failure mode with a queue in front of it.
-
-## One machine, two planes
-
-A Gravix runtime is a computer with both a browser plane and a compute plane.
-The browser downloads into the machine's own filesystem; the compute plane is
-already there. The relay race collapses into one machine:
-
-```mermaid
-flowchart LR
-    subgraph R[one runtime]
-        B[browser<br>sign in → navigate → download] -->|file lands in /workspace| P[python<br>parse + aggregate]
-        P --> A[summary.json]
-    end
-    R -->|artifacts| Y[your machine]
-```
-
-Nothing in this architecture is exotic, and that is the point — the
-interesting part is what is *absent*: no file transfer layer, no object store
-round-trip, no second credential store.
-
-## The demo
-
-Real portals cannot ship in a guide — credentials, terms of service, and other
-people's infrastructure. So the guide builds its own: a self-contained vendor
-portal (Python standard library, original code in `typescript/main.ts`) with a
-login form, a reports page, and three CSV downloads generated on the fly — 120
-synthetic invoices across three vendors. It runs inside the sandbox itself, so
-the demo is reproducible by anyone, forever, with zero external dependencies.
-
-The agent's loop is what production loops look like, at demo scale:
-
-```typescript
-await sandbox.browser.type(bid, css("#email"), "ops@example.com");
-await sandbox.browser.click(bid, css("#signin"));
-await sandbox.browser.navigate(bid, "http://127.0.0.1:8080/reports");
-for (const n of [1, 2, 3]) {
-  await sandbox.browser.click(bid, css(`a[href='/download/report-${n}.csv']`));
-  await sandbox.browser.downloads(bid, { waitName: `report-${n}.csv`, timeoutMs: 15000 });
-}
-```
-
-`downloads` with `waitName` blocks until the file has actually landed — no
-sleep-and-hope. The program then finds the files wherever the browser dropped
-them rather than assuming a path, because production portals and browser
-versions change download behavior; asserting locations is how automations rot.
-
-## Running it
+*Gravix Layer engineering · December 2026 · Repository: [`download-then-process/`](https://github.com/gravixlayer/guides/tree/main/download-then-process)*
 
 ```bash
-export GRAVIXLAYER_API_KEY=...     # the only secret
-cd download-then-process/typescript
+git clone https://github.com/gravixlayer/guides.git && cd guides/download-then-process/typescript
+export GRAVIXLAYER_API_KEY=...
 npm install && npm start
 ```
 
-The runtime is created, used, and destroyed in one run — teardown in a
-`finally`, so failure paths never leak a priced machine.
+**Contents** · [The problem](#the-problem) · [One machine, two planes](#one-machine-two-planes) · [The demo portal](#the-demo-portal) · [The agent loop](#the-agent-loop) · [Synchronize on outcomes](#synchronize-on-outcomes) · [Measured runs](#measured-runs) · [Making it real](#making-it-real) · [Tradeoffs and limitations](#tradeoffs-and-limitations) · [Reproduction](#reproduction)
 
-## What comes out
+## The problem
 
-Artifacts, committed to `results/` by the verification pipeline:
+A large share of business data has no API. Invoices, claims, statements and
+manifests sit behind login forms built for people, and the export is a file,
+not a webhook. Automating that usually becomes a relay: one system drives a
+browser and downloads the file, a second receives it, a third computes on it.
+Every handoff is glue code, one more place holding a credential, and one more
+failure mode with a queue in front of it.
+
+## One machine, two planes
+
+A Gravix runtime has a browser and a compute environment on the same
+filesystem. The browser downloads into the machine; the code that parses the
+file is already there.
+
+```mermaid
+flowchart LR
+    subgraph R["one runtime"]
+        B["browser: sign in → reports → download"] -->|"files in /workspace"| P["python: parse + aggregate"]
+        P --> S["summary.json"]
+    end
+    R -->|"artifacts"| Y["your machine"]
+```
+
+The interesting part is what is absent: no transfer layer, no object-store
+round trip, and no second credential store.
+
+## The demo portal
+
+Real portals cannot ship in a guide: they need credentials, they have terms of
+service, and they belong to other people. The guide therefore builds its own.
+It is a vendor portal written against the Python standard library (embedded in
+[`typescript/main.ts`](typescript/main.ts)), with a login form, a reports page,
+and three CSV downloads generated from 120 seeded invoices across three
+vendors. It runs inside the machine, so anyone can reproduce the demo with no
+external dependency.
+
+## The agent loop
+
+Sign in the way a person does — fill the form, click the button — with every
+step synchronized on the page's own state:
+
+```typescript
+const nav = await sandbox.browser.navigate(browserId, `${PORTAL_URL}/`);
+if (!nav.settled) throw new Error(`portal navigation did not settle: ${JSON.stringify(nav)}`);
+await waitFor(sandbox, browserId, "!!document.querySelector('#email')", true, 10_000, "login form render");
+await sandbox.browser.fill(browserId, css("#email"), { text: "ops@example.com" });
+await sandbox.browser.fill(browserId, css("#pw"), { text: "demo-password" });
+await waitFor(sandbox, browserId, "document.querySelector('#pw').value", "demo-password", 5_000, "form fill");
+await sandbox.browser.click(browserId, css("#signin"));
+await waitFor(sandbox, browserId, "location.pathname", "/reports", 10_000, "sign-in navigation");
+await waitFor(sandbox, browserId, "document.querySelectorAll('a.dl').length", REPORTS.length, 10_000, "reports page render");
+```
+
+Download each report and take its location from the API:
+
+```typescript
+await sandbox.browser.click(browserId, css(`a[href='/download/${name}']`));
+const entries = await sandbox.browser.downloads(browserId, { waitName: name, timeoutMs: DOWNLOAD_TIMEOUT_MS });
+const entry = entries.find((d) => d.filename === name && d.state === "completed");
+if (!entry) throw new Error(`download ${name} did not complete: ${JSON.stringify(entries)}`);
+return entry.path;
+```
+
+Two details matter here, and both were learned from real runs:
+
+- **`waitName` blocks until the file has landed**, so there is no
+  sleep-and-hope. The returned entry is checked for `completed`; an empty or
+  partial result is an error, never a silent success.
+- **The browser stores downloads under its own names** — a run's files lived at
+  `/workspace/.gx-browser/b1/downloads/<uuid>`, not at `report-1.csv`. The
+  program passes `entry.path` from the API straight to the analyzer instead of
+  guessing a directory. Assuming locations is how automations rot.
+
+The analysis then runs in the same machine, over exactly those paths:
+
+```typescript
+const analysis = await sandbox.runCmd("python3", { args: ["/workspace/analyze.py", ...paths] });
+```
+
+## Synchronize on outcomes
+
+The first version of this guide signed in by pressing Enter in the password
+field and checking the page once. It failed intermittently: the actions raced
+the browser — `open` returns when the browser exists, not when the page has
+settled — and a click dispatched into a still-loading browser can land
+nowhere while still reporting `ok`. The failure looked like broken keyboard
+input. It was not; it was missing synchronization.
+
+The fix is the discipline this guide now demonstrates. `navigate` returns
+once the page settles — use it rather than opening onto a URL. After every
+action that changes the page, confirm the change by polling the page's own
+state (`waitFor` in the implementation) instead of trusting one shot's
+timing. Every check fails with the last observed value, so a stuck run says
+exactly where it stuck. With this in place the guide passed three
+consecutive live runs; the numbers below are theirs.
+
+## Measured runs
+
+Live runs on 2 December 2026, client in AWS `us-east-1` — elapsed is program
+start to artifacts written, machine creation included:
+
+| Run | Elapsed | Outcome |
+|---|---:|---|
+| 1 | 7.5 s | success |
+| 2 | 7.4 s | success |
+| 3 | 7.9 s | success |
+| 4 | 7.7 s | success |
+
+The full transcript of the fourth, stage-timed, is committed at
+[`results/run-transcript.txt`](results/run-transcript.txt):
 
 ```
-results/
-├── summary.json      # invoices parsed, totals by status and vendor — the outcome
-└── report-1..3.csv   # the raw downloads, pulled back for inspection
+runtime 8cd00992-…: created (browser-small)
+portal: serving on http://127.0.0.1:8080
+browser: signed in, reports page reached
+download: report-1.csv → /workspace/.gx-browser/b1/downloads/039f1897-… (1429 bytes)
+download: report-2.csv → /workspace/.gx-browser/b1/downloads/9a4ea2c3-… (1401 bytes)
+download: report-3.csv → /workspace/.gx-browser/b1/downloads/1c832f59-… (1461 bytes)
+elapsed: 7.7s total — stage marks: {"create":0.1,"portal":1.5,"signin":6.7,"downloads":7.3,"artifacts":7.7}
+runtime 8cd00992-…: destroyed
 ```
 
-`summary.json` is the artifact that matters: it exists only because the browser
-signed in, the files downloaded, and the compute parsed them — in one machine.
-Inspect it before running anything; it is regenerated from a real run nightly.
+The stage marks decompose the cost. Machine creation is a tenth of a second;
+the portal — a Python process plus a readiness probe — is up 1.4 s later.
+The bulk is the browser: opening it, navigating, settling and signing in
+takes about five seconds of the seven. The three downloads together take 0.6
+s, and parsing them into the dataset another 0.4. Nothing here is waiting on
+a transfer, because there is none.
+
+The artifact it produced, [`results/summary.json`](results/summary.json):
+
+| Measure | Value |
+|---|---:|
+| Invoices parsed | 120 |
+| Total amount | 276,833.66 |
+| Overdue / paid / pending | 45 / 42 / 33 |
+| acme-supplies | 96,680.17 |
+| globex | 92,407.95 |
+| northwind | 87,745.54 |
+
+The raw downloads are committed beside it ([`report-1.csv`](results/report-1.csv),
+[`report-2.csv`](results/report-2.csv), [`report-3.csv`](results/report-3.csv)),
+40 invoices each. Because the portal's data is seeded, every successful run
+reproduces these numbers exactly.
 
 ## Making it real
 
-The delta between this demo and production is configuration, not architecture:
-a real portal URL; credentials injected through the secret-providers API rather
-than typed literals (the browser `fill` accepts a `secretRef` so the credential
-never enters the automation's own environment); a signed-in browser profile
-exported once and reused so the agent never holds the password at all; and the
-analysis stage swapped for yours — pandas, a PDF parser, a ledger writer. For
-regulated work, wrap the run in the platform's recording APIs: every session
-preserved as video evidence, which is why claims and insurance teams run this
-exact pattern in production.
+The gap between this demo and production is configuration, not architecture:
+
+- **The portal URL** becomes the real one.
+- **Credentials** come from a secret provider through `fill`'s `secretRef`, so
+  the password never enters the automation's own environment.
+- **Signed-in state** is exported once as a browser profile and reused, so the
+  agent does not hold the password at all.
+- **The analysis stage** becomes yours: pandas, a PDF parser, a ledger writer.
 
 ## Tradeoffs and limitations
 
-Honest ones. Portals change their markup and automations rot; the fix is the
-same as everywhere in testing — selectors scoped to stable attributes, and the
-human-in-the-loop takeover APIs for the cases no automation should handle
-blindly (MFA, captchas, judgment calls). Downloads of very large files are
-bounded by the machine's disk; stream processing beats loading whole files.
-And the browser plane automates a real browser — it is not a headless DOM
-parser, which is the cost of fidelity and also the point.
+- **Portals change their markup, and automations rot.** Scope selectors to
+  stable attributes, and route MFA, captchas and judgment calls to a person
+  with the platform's live-view and takeover APIs rather than automating them
+  blindly.
+- **Downloads are bounded by the machine's disk.** For large files, stream
+  them through the analysis rather than loading them whole.
+- **This is a real browser, not an HTML parser.** That costs startup time and
+  memory, and it is also why JavaScript-heavy portals work.
 
 ## Reproduction
 
@@ -117,7 +190,8 @@ git clone https://github.com/gravixlayer/guides.git
 cd guides/download-then-process/typescript
 export GRAVIXLAYER_API_KEY=...
 npm install && npm start
+npm test        # unit tests: embedded portal and analyzer, run locally
 ```
 
-The synthetic portal and analyzer are original code written for this guide
-(MIT). Language ports (Python, Go) are tracked in [../TRACKING.md](../TRACKING.md).
+The portal and analyzer are original code written for this guide (MIT).
+Credits: [`CREDITS.md`](CREDITS.md).

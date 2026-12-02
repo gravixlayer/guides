@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "attempt_id": "4edf283e3bde447c80552a0effc68b2e",
+  "start_state": "started",
+  "stop_state": "stopped",
+  "coverage": "unknown",
+  "server": {
+    "backend": "stderr-file",
+    "build_id": "696bf8a799594a498a0c673da5447068c74825b6d8fa5020d51ddfbedc1e7ef2",
+    "pid": 1302,
+    "status": "current",
+    "updated": false
+  },
+  "artifacts": {
+    "video": {
+      "path": "/home/ubuntu/gtest/guides/osworld-evaluation/results/verify/noop/recording.mp4",
+      "bytes": 494441,
+      "sha256": "e2502ba6cb09d38e6a2a7fdabd8016931f9f6a25b525f3ff389521633d67b05c",
+      "state": "downloaded"
+    },
+    "recording.json": {
+      "path": "/home/ubuntu/gtest/guides/osworld-evaluation/results/verify/noop/recording-artifacts/4edf283e3bde447c80552a0effc68b2e/recording.json",
+      "bytes": 851,
+      "sha256": "677a9f89a7370f959d70ab2c38827f48196d101b1d2662cef33d56dca73a58af",
+      "state": "downloaded"
+    },
+    "ffmpeg.log": {
+      "path": "/home/ubuntu/gtest/guides/osworld-evaluation/results/verify/noop/recording-artifacts/4edf283e3bde447c80552a0effc68b2e/ffmpeg.log",
+      "bytes": 104,
+      "sha256": "f4ea1b78c48f0a65810fe379ddeaf45102272e1527d25456c2f282d7f4a7a7e8",
+      "state": "downloaded"
+    }
+  },
+  "events": [],
+  "recording": {
+    "command": [
+      "ffmpeg",
+      "-y",
+      "-nostdin",
+      "-nostats",
+      "-loglevel",
+      "warning",
+      "-f",
+      "x11grab",
+      "-draw_mouse",
+      "1",
+      "-s",
+      "1920x1080",
+      "-i",
+      ":0.0",
+      "-c:v",
+      "libx264",
+      "-r",
+      "30",
+      "/tmp/osworld-recording-h138bhng/recording.mp4"
+    ],
+    "log_path": "/tmp/osworld-recording-h138bhng/ffmpeg.log",
+    "metadata_path": "/tmp/osworld-recording-h138bhng/recording.json",
+    "pid": 1906,
+    "recording_id": "osworld-recording-h138bhng",
+    "started_at": 1796209830.357246,
+    "status": "recording",
+    "video_path": "/tmp/osworld-recording-h138bhng/recording.mp4"
+  },
+  "diagnostics_state": "archived",
+  "finished_at": 1796209852.836225
+}

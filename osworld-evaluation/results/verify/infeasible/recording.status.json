@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "attempt_id": "75c1fe7e733343ab953cf0dd616444ee",
+  "start_state": "started",
+  "stop_state": "stopped",
+  "coverage": "unknown",
+  "server": {
+    "backend": "stderr-file",
+    "build_id": "696bf8a799594a498a0c673da5447068c74825b6d8fa5020d51ddfbedc1e7ef2",
+    "pid": 1302,
+    "status": "current",
+    "updated": false
+  },
+  "artifacts": {
+    "video": {
+      "path": "/home/ubuntu/gtest/guides/osworld-evaluation/results/verify/infeasible/recording.mp4",
+      "bytes": 131115,
+      "sha256": "0a3a2e5b04b3ddd73cc0889da2d598886009982d037b32522e338d84aadee69c",
+      "state": "downloaded"
+    },
+    "recording.json": {
+      "path": "/home/ubuntu/gtest/guides/osworld-evaluation/results/verify/infeasible/recording-artifacts/75c1fe7e733343ab953cf0dd616444ee/recording.json",
+      "bytes": 851,
+      "sha256": "20385b6f0976f168d8b48828c99d3719aba8f59bac70bf02faee5867800557aa",
+      "state": "downloaded"
+    },
+    "ffmpeg.log": {
+      "path": "/home/ubuntu/gtest/guides/osworld-evaluation/results/verify/infeasible/recording-artifacts/75c1fe7e733343ab953cf0dd616444ee/ffmpeg.log",
+      "bytes": 104,
+      "sha256": "1b512be9b0dcf5c0a4a8eb969e07bcc8668c8a2d5cfa4b0b8da2151d32a85f45",
+      "state": "downloaded"
+    }
+  },
+  "events": [],
+  "recording": {
+    "command": [
+      "ffmpeg",
+      "-y",
+      "-nostdin",
+      "-nostats",
+      "-loglevel",
+      "warning",
+      "-f",
+      "x11grab",
+      "-draw_mouse",
+      "1",
+      "-s",
+      "1920x1080",
+      "-i",
+      ":0.0",
+      "-c:v",
+      "libx264",
+      "-r",
+      "30",
+      "/tmp/osworld-recording-h138bhng/recording.mp4"
+    ],
+    "log_path": "/tmp/osworld-recording-h138bhng/ffmpeg.log",
+    "metadata_path": "/tmp/osworld-recording-h138bhng/recording.json",
+    "pid": 1844,
+    "recording_id": "osworld-recording-h138bhng",
+    "started_at": 1796210033.3842604,
+    "status": "recording",
+    "video_path": "/tmp/osworld-recording-h138bhng/recording.mp4"
+  },
+  "diagnostics_state": "archived",
+  "finished_at": 1796210039.8411303
+}

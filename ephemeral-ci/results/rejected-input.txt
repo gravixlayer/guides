@@ -1,0 +1,3 @@
+$ npm start -- --repo --upload-pack=touch\ /tmp/pwned --ref main
+error: invalid --repo: "--upload-pack=touch /tmp/pwned"
+[exit 1]
