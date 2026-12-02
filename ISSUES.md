@@ -239,7 +239,7 @@ review (2026-12-02):
   "nothing happening". The annotated videos now burn a ring marker at
   every executed pointer position, so intent vs outcome is visible
   rather than inferred (annotate_episode.py, regenerated artifacts).
-- **Open fidelity question — windowed vs maximized.** In every episode
+- **FIXED (validation in flight) — windowed vs maximized.** In every episode
   chrome opens as a floating window covering roughly half the screen.
   That shrinks every click target in the model's already-downscaled
   view, and it diverges from typical desktop usage (and possibly from

@@ -507,10 +507,16 @@ RUN case "$(uname -m)" in \
         '# them the enforced first-run welcome interstitial swallows the' \
         '# initial navigation — the page the task expects never becomes a' \
         '# tab — and every subsequent episode is invalid before it starts.' \
+        '# --start-maximized pins the window state: task configs never pass' \
+        '# geometry (0 of 45 chrome tasks do), so without it chrome opens at' \
+        '# its fresh-profile default — a floating window at half screen that' \
+        '# shrinks every click target in the model'"'"'s downscaled view and' \
+        '# diverges from how anyone runs a desktop browser. The flag sets' \
+        '# only the initial state; it does not prevent later resizing.' \
         '# The crash-restore bubbles are suppressed as well: episodes end' \
         '# with the browser killed, and a fresh profile must never open' \
         '# into a "Restore pages?" occlusion.' \
-        'exec /opt/chrome-for-testing/chrome/chrome --user-data-dir="${XDG_CONFIG_HOME:-$HOME/.config}/google-chrome" --no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-crash-restore-bubble "$@"' \
+        'exec /opt/chrome-for-testing/chrome/chrome --user-data-dir="${XDG_CONFIG_HOME:-$HOME/.config}/google-chrome" --no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-crash-restore-bubble --start-maximized "$@"' \
         > /usr/local/bin/google-chrome \
     && chmod 755 /usr/local/bin/google-chrome \
     && mkdir -p /etc/opt/chrome/policies/managed \
