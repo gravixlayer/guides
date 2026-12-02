@@ -77,16 +77,19 @@ unmodified.
 ```bash
 export GRAVIXLAYER_API_KEY=...     # the only infrastructure secret
 cd osworld-evaluation/typescript
-npm install && npm start           # 3-task smoke subset
+npm install && npm start -- --verify   # infrastructure proof, no model key needed
+npm start                            # 3-task smoke subset (needs the model's key)
 npm start -- --domain chrome       # every Chrome task
 npm start -- --tasks 50 --envs 5   # a serious subset, five parallel lanes
 ```
 
 The harness provisions everything else itself, idempotently: it clones upstream
 OSWorld into `_upstream/` (recording the exact commit), installs the provider,
-installs the benchmark's Python dependencies once, builds the `osworld` template
-on first run (the one slow step — the template is then reused permanently),
-writes your task selection as a standard benchmark meta file, and invokes the
+installs the benchmark's Python dependencies once, builds the desktop template
+on first run — the one slow step, about ten minutes — and reuses it afterwards.
+The template's name is a hash of everything baked into it, so a fixed template
+never masquerades as one you already have, and unchanged content never rebuilds.
+It writes your task selection as a standard benchmark meta file and invokes the
 benchmark's own `run.py` — the same entry point every published score uses.
 Re-running never redoes completed work.
 

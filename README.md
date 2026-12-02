@@ -19,9 +19,10 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [ephemeral-ci](ephemeral-ci/) | CI that runs every pull request's tests inside a fresh microVM that is destroyed afterwards — untrusted PR code never touches your runner | ~5 |
 | [download-then-process](download-then-process/) | An agent that downloads files from a web portal and processes them in the same machine — zero file transfer, one platform | ~5 |
 
-Each guide directory contains `python/`, `typescript/`, and `go/` implementations
-with identical behavior, its own README (the guide proper), tests, and a CREDITS
-file. Language port status is tracked in each guide README.
+Each guide directory contains its README (the guide proper), the runnable
+implementation, tests, and a CREDITS file. TypeScript is the primary
+implementation language today; Python and Go ports are dated, tracked items
+in [TRACKING.md](TRACKING.md).
 
 ## The contract every guide keeps
 
