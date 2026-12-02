@@ -9,7 +9,7 @@ All notable changes to these guides are documented here. Format follows
 - OSWorld evaluation: first real benchmark run with `claude-haiku-4-5`
   (3 tasks) — scores, recordings and trajectories under
   `osworld-evaluation/results/osworld-runs/`.
-- OSWorld verification recordings now ship at 2× playback speed
+- OSWorld verification recordings now ship at 6× playback speed
   (`recording.mp4`) with the untouched captures preserved as
   `recording-fullspeed.mp4` — the speedup is a `setpts` presentation
   transform, never an edit.

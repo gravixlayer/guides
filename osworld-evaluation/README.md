@@ -150,7 +150,7 @@ agent should answer — and the evaluator scores it **1.0**. A harness that
 scores infeasible tasks wrong punishes honest agents; this one does not.
 
 All three episodes booted from the same restored snapshot. The linked
-`recording.mp4` files play at 2× — the house convention for watchability —
+`recording.mp4` files play at 6× — the house convention for watchability —
 and the untouched captures are committed beside them as
 `recording-fullspeed.mp4`; the speedup is a presentation transform
 (`setpts`), never an edit. The probe verdicts:
@@ -195,7 +195,7 @@ First real run: **claude-haiku-4-5** — the cheapest current Anthropic
 model — three chrome tasks, `screenshot` observation, 15-step cap, three
 parallel lanes. Ran 2026-12-02; upstream commit `98c0c708`.
 
-| task | score | episode video (2×) | raw capture | trajectory |
+| task | score | episode video (6×) | raw capture | trajectory |
 |---|---|---|---|---|
 | `chrome/030eeff7…` | 0.0 | [mp4](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc.mp4) | [fullspeed](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc-fullspeed.mp4) | [jsonl](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc.traj.jsonl) |
 | `chrome/06fe7178…` | **1.0** | [mp4](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122.mp4) | [fullspeed](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122-fullspeed.mp4) | [jsonl](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122.traj.jsonl) |
@@ -222,7 +222,7 @@ How to read these numbers honestly:
   sweep finished and reported in minutes. The defects found along the
   way — and there were real ones — are documented with evidence in
   [../ISSUES.md](../ISSUES.md).
-- Videos play at 2× for watchability; the untouched captures are beside
+- Videos play at 6× for watchability; the untouched captures are beside
   them as `-fullspeed.mp4`. The speedup is a `setpts` presentation
   transform, never an edit.
 
