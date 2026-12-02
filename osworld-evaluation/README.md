@@ -193,38 +193,40 @@ independent, so a 369-task full evaluation parallelizes as far as you let it.
 
 First real run: **claude-haiku-4-5** — the cheapest current Anthropic
 model — three chrome tasks, `screenshot` observation, 15-step cap, three
-parallel lanes. Ran 2026-12-02; upstream commit `98c0c708`.
+parallel lanes. Ran 2026-12-02; upstream commit `98c0c708`. Every episode
+video is annotated with the task instruction and the agent's per-step
+intent straight from its trajectory — what it tried, where it clicked,
+when it gave up.
 
-| task | score | episode video (6×) | raw capture | trajectory |
-|---|---|---|---|---|
-| `chrome/030eeff7…` | 0.0 | [mp4](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc.mp4) | [fullspeed](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc-fullspeed.mp4) | [jsonl](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc.traj.jsonl) |
-| `chrome/06fe7178…` | **1.0** | [mp4](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122.mp4) | [fullspeed](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122-fullspeed.mp4) | [jsonl](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122.traj.jsonl) |
-| `chrome/0d8b7de3…` | 0.0 | [mp4](results/videos/chrome--0d8b7de3-e8de-4d86-b9fd-dd2dce58a217.mp4) | [fullspeed](results/videos/chrome--0d8b7de3-e8de-4d86-b9fd-dd2dce58a217-fullspeed.mp4) | [jsonl](results/videos/chrome--0d8b7de3-e8de-4d86-b9fd-dd2dce58a217.traj.jsonl) |
+| task | score | annotated episode | what actually happened (verified against recording + trajectory) |
+|---|---|---|---|
+| "bring back the last tab I shut down" | **1.0** | [video](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122-annotated.mp4) | A clean solve. One combined step: dismiss the system notification, then `ctrl+shift+T` — the textbook answer — then `DONE`. The frames verify it: two tabs at episode start (setup had closed one), three tabs with the closed site reloaded seconds later. |
+| "enable the 'Do Not Track' feature in Chrome" | 0.0 | [video](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc-annotated.mp4) | Fifteen steps of spatial-grounding failure. The model needs Chrome's three-dot menu but clicks (719,86) — over and over, adjusting by one pixel — nowhere near the button. It tries `ctrl+comma` and `alt+e` as fallbacks (neither opens Chrome settings), then runs out of steps. The annotation makes the failure legible: intent is right, the model simply cannot point. |
+| "browse the natural products database" | 0.0 | [video](results/videos/chrome--0d8b7de3-e8de-4d86-b9fd-dd2dce58a217-annotated.mp4) | A vague instruction against a live site; the agent never reaches the evaluator's target state. Included because hiding failures would be fiction. |
 
 Aggregate in [results/summary.json](results/summary.json): tasks scored
-3/3, success rate **0.333**. Machine-readable provenance includes the
-upstream commit and run timestamp.
+3/3, success rate **0.333**, provenance (upstream commit, timestamps)
+machine-readable. Untouched captures beside every video as
+`-fullspeed.mp4`; trajectories (`*.traj.jsonl`) hold every action and the
+model's own reasoning per step. Playback is 6× realtime — a `setpts`
+presentation transform, never an edit. `annotate_episode.py` (in the
+guide root) regenerates the annotated videos from any run's artifacts.
 
-How to read these numbers honestly:
+What this run actually proves, claimed no further than the evidence:
 
-- **The 1.0 is real and it is instructive.** Watch the episode: the task
-  setup opens three live travel sites in tabs, and the cheapest model
-  navigates them to completion. OSWorld's evaluator checks machine state,
-  not self-report — the pass is the benchmark's measurement, not ours.
-- **The 0.0s are real too.** OSWorld is deliberately hard; published
-  results for frontier models are far below saturation, and a
-  cost-optimized model is not expected to score highly. We publish the
-  failures with their recordings exactly as the pass — the videos are
-  the evidence either way.
-- **What this run proves about infrastructure**: episodes booted clean
-  from the same template, three lanes ran concurrently without
-  interference, every episode was recorded end-to-end, and the whole
-  sweep finished and reported in minutes. The defects found along the
-  way — and there were real ones — are documented with evidence in
-  [../ISSUES.md](../ISSUES.md).
-- Videos play at 6× for watchability; the untouched captures are beside
-  them as `-fullspeed.mp4`. The speedup is a `setpts` presentation
-  transform, never an edit.
+- **Infrastructure, strongly**: three lanes of independent episodes ran
+  concurrently without interference; every episode booted from the same
+  template into a correct task start state (verified per-frame: setup
+  tabs opened and closed exactly as configured); recording, scoring and
+  collection all completed; total wall time minutes.
+- **The cheapest model, honestly**: it can solve a real computer-use
+  task end-to-end when the answer is a keyboard shortcut, and it cannot
+  yet point at UI elements reliably. Both facts are on film. Neither is
+  cherry-picked — the selection was deterministic, sorted-first.
+- **Not yet proven**: anything about scale or stronger models. This is
+  three tasks with a small model — a smoke test of the whole pipeline,
+  not a leaderboard entry. Larger sweeps are the same command with a
+  bigger number.
 
 ## Tradeoffs and limitations
 
