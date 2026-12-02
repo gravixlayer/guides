@@ -239,7 +239,22 @@ review (2026-12-02):
   "nothing happening". The annotated videos now burn a ring marker at
   every executed pointer position, so intent vs outcome is visible
   rather than inferred (annotate_episode.py, regenerated artifacts).
-- **FIXED (validation in flight) — windowed vs maximized.** In every episode
+- **FIXED AND VALIDATED — windowed vs maximized.** `--start-maximized`
+  in the shim; A/B re-run of the identical batch (same tasks, same model,
+  same step cap) confirms visually that chrome fills 1920×1080 edge to
+  edge, and the failure quality transformed: the same model's menu clicks
+  moved from (719, 86) — dead tab-strip — to (1442, 72), the live toolbar
+  neighborhood of the actual target. The score stopped measuring a
+  window-manager artifact. Aggregate unchanged on the tiny 3-task sample
+  (1/3 both ways; the keyboard-shortcut solve reproduces), which is the
+  honest statement — the fix removes environmental sabotage, it does not
+  make a weak model strong. Two adjacent bugs found and fixed in the
+  validation itself: upstream's runner silently skips tasks with existing
+  lane results, so re-runs executed zero episodes and collect() re-merged
+  stale artifacts as a fake summary (lane dirs are now wiped per run —
+  they are scratch, never inputs); and a transient platform-side outage
+  (Cloudflare 521) mid-build left a registered-but-unbuildable template
+  record, cleared manually. In every episode
   chrome opens as a floating window covering roughly half the screen.
   That shrinks every click target in the model's already-downscaled
   view, and it diverges from typical desktop usage (and possibly from

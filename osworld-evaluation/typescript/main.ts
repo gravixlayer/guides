@@ -351,6 +351,12 @@ async function main(): Promise<void> {
   const all = JSON.parse(readFileSync(join(UPSTREAM, "evaluation_examples", "test_all.json"), "utf-8")) as Record<string, string[]>;
   const selection = selectTasks(all, o.tasks, o.domain);
   if (!Object.keys(selection).length) throw new Error(`no tasks selected — unknown --domain ${JSON.stringify(o.domain)}`);
+  // Upstream's runner treats any existing result in a lane's result_dir as a
+  // completed task and silently skips it. Lanes are scratch space scoped to
+  // one run — without a clean tree a re-run of the same tasks executes zero
+  // episodes and collect() re-merges the previous run's artifacts as if they
+  // were new. (The merged outputs under results/ are never inputs to this.)
+  rmSync(RUNS, { recursive: true, force: true });
   const lanes = shard(selection, o.envs);
   console.log(`selection: ${JSON.stringify(selection)} across ${lanes.length} lane(s)`);
   await Promise.all(lanes.map((s, i) => {
