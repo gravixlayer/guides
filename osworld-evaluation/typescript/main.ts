@@ -245,15 +245,28 @@ async function ensureTemplate(template: string): Promise<void> {
   run(PY, ["-m", "desktop_env.providers.gravix.build_template", "--name", template], UPSTREAM);
 }
 
-function runLane(meta: string, o: Options): Promise<void> {
+/** Wall-clock budget for one episode: a healthy step is seconds, so 45s per
+ *  step plus five minutes of setup is generous. Some upstream tasks depend on
+ *  live websites and can stall forever inside the guest — a lane that exceeds
+ *  its budget is killed and its unfinished tasks are simply never scored,
+ *  rather than hanging the whole run. */
+export function laneBudgetMs(taskCount: number, maxSteps: number): number {
+  return taskCount * (maxSteps * 45_000 + 300_000);
+}
+
+function runLane(meta: string, taskCount: number, o: Options): Promise<void> {
   const args = [
     "run.py", "--provider_name", "gravix", "--headless",
     "--test_all_meta_path", meta, "--model", o.model, "--observation_type", o.observation,
     "--max_steps", String(o.maxSteps), "--result_dir", RUNS,
   ];
+  const budget = laneBudgetMs(taskCount, o.maxSteps);
   return new Promise((resolve, reject) => {
-    const child = execFile(PY, args, { cwd: UPSTREAM, env: process.env, maxBuffer: 1 << 30 }, (err) =>
-      err ? reject(new Error(`${meta}: ${err.message}`)) : resolve());
+    const child = execFile(PY, args, { cwd: UPSTREAM, env: process.env, maxBuffer: 1 << 30, timeout: budget }, (err) => {
+      if (err?.signal === "SIGTERM" || (err?.killed && !err.code))
+        return console.log(`${meta}: lane exceeded its ${Math.round(budget / 60000)}min budget — killed; unfinished tasks are unscored`);
+      err ? reject(new Error(`${meta}: ${err.message}`)) : resolve();
+    });
     child.stdout?.pipe(process.stdout);
     child.stderr?.pipe(process.stderr);
   });
@@ -343,7 +356,7 @@ async function main(): Promise<void> {
   await Promise.all(lanes.map((s, i) => {
     const meta = join("evaluation_examples", `gravix_lane_${i}.json`);
     writeFileSync(join(UPSTREAM, meta), `${JSON.stringify(s, null, 2)}\n`);
-    return runLane(meta, o);
+    return runLane(meta, Object.values(s).flat().length, o);
   }));
 
   const summary = collect(o);

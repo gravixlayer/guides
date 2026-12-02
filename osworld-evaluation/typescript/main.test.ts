@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { hashTree, markCleanStateProvider, modelKeyEnv, parseOptions, parsePythonVersion, selectTasks, shard, supportedPython, templateName, installProvider, collect } from "./main.js";
+import { hashTree, markCleanStateProvider, modelKeyEnv, parseOptions, parsePythonVersion, selectTasks, shard, supportedPython, templateName, installProvider, collect, laneBudgetMs } from "./main.js";
 
 const FIXTURE = { chrome: ["c2", "c1", "c3"], gimp: ["g1"], vs_code: ["v1", "v2"] };
 
@@ -194,4 +194,10 @@ test("collect walks the benchmark layout, scores finite results, copies artifact
   assert.equal(readFileSync(join(results, "videos", "chrome--task-1.mp4"), "utf-8"), "mp4-bytes");
   assert.ok(existsSync(join(results, "videos", "chrome--task-1.traj.jsonl")));
   assert.ok(!existsSync(join(results, "videos", "gimp--task-2.mp4"))); // no recording, nothing copied
+});
+
+test("laneBudgetMs scales with tasks and steps, generous for healthy episodes", () => {
+  assert.equal(laneBudgetMs(1, 15), 15 * 45_000 + 300_000);
+  assert.equal(laneBudgetMs(3, 15), 3 * (15 * 45_000 + 300_000));
+  assert.equal(laneBudgetMs(1, 1), 345_000);
 });
