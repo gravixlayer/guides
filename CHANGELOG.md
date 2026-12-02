@@ -25,6 +25,19 @@ All notable changes to these guides are documented here. Format follows
 - download-then-process: synchronization redesign — `navigate` for
   settlement plus poll-confirm on every step; 4/4 consecutive successful
   live runs at 7.4–7.9s end-to-end.
+- OSWorld template suppresses VS Code first-run onboarding at the source:
+  `osworld.Dockerfile` pre-seeds VS Code's application storage db
+  (`state.vscdb` with `__$__isNewStorageMarker=false` and
+  `welcomeOnboarding.state=true`) plus a `settings.json` covering the
+  overlay's setting gate, the classic welcome page, walkthroughs,
+  experiments, workspace trust and window restore — a seeded install
+  reads as a returning session on upstream's own gates, so episodes see
+  the editor directly.
+- OSWorld SSH transport supervision: `SshTunnel` respawns its
+  `ssh -N -L` process on mid-episode death (exponential backoff, stable
+  reset, clean `close()`/re-`open()` semantics) — a gateway drop no
+  longer fails every guest endpoint for the episode's remainder. Covered
+  by `provider/test_tunnel.py` (stubbed `ssh`, no live runtime needed).
 
 ## [0.1.0] - 2026-12-02
 

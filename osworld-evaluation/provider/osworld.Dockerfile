@@ -532,6 +532,58 @@ RUN /usr/sbin/userdel -r ubuntu 2>/dev/null || true \
     && touch /var/lib/systemd/linger/user \
     && install -m 0600 -o user -g user /var/lib/desktop/Xauthority /home/user/.Xauthority
 
+# VS Code pre-seeded as a returning user: task configs launch `code`
+# bare — there is no flag surface to carry --skip-welcome, so the state
+# files a first run would create are written at build time instead.
+# Current VS Code's first-run surface is a modal overlay (sign-in, then
+# "Make It Yours") gated in startupPage.ts on three conditions, all of
+# which the seed defeats on their own:
+#   * storageService.isNew(APPLICATION) — true only while the
+#     application state db lacks __$__isNewStorageMarker (storageMain
+#     writes it true on the first open, false on the second); a
+#     pre-seeded state.vscdb carrying 'false' reports a returning
+#     install permanently;
+#   * welcomeOnboarding.state — the overlay's own completion key, set
+#     when it is dismissed; seeded 'true';
+#   * workbench.welcomePage.experimentalOnboarding — the user setting
+#     that can re-arm the overlay; pinned off in settings.json, with
+#     workbench.enableExperiments off so remote flag assignment cannot
+#     restore the default.
+# The settings set also heads off the rest of the modal class episodes
+# can collide with: the classic welcome page, extension walkthroughs,
+# workspace-trust (task configs open folders), window restore after an
+# episode ends with the editor killed, and update/telemetry surfaces —
+# a template is an immutable image.
+RUN install -d -o user -g user /home/user/.config/Code/User/globalStorage \
+    && printf '%s\n' \
+        'import sqlite3' \
+        'db = sqlite3.connect("/home/user/.config/Code/User/globalStorage/state.vscdb")' \
+        'db.execute("CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB NOT NULL)")' \
+        'db.executemany("INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)",' \
+        '    [("__$__isNewStorageMarker", "false"), ("welcomeOnboarding.state", "true")])' \
+        'db.commit()' \
+        'db.close()' \
+        > /tmp/seed_vscode_state.py \
+    && /usr/bin/python3 /tmp/seed_vscode_state.py \
+    && rm /tmp/seed_vscode_state.py \
+    && printf '%s\n' \
+        '{' \
+        '    "workbench.startupEditor": "none",' \
+        '    "workbench.welcomePage.experimentalOnboarding": false,' \
+        '    "workbench.welcomePage.walkthroughs.openOnInstall": false,' \
+        '    "workbench.tips.enabled": false,' \
+        '    "workbench.enableExperiments": false,' \
+        '    "security.workspace.trust.enabled": false,' \
+        '    "window.restoreWindows": "none",' \
+        '    "update.mode": "none",' \
+        '    "telemetry.telemetryLevel": "off",' \
+        '    "extensions.ignoreRecommendations": true,' \
+        '    "extensions.autoCheckUpdates": false,' \
+        '    "extensions.autoUpdate": false' \
+        '}' \
+        > /home/user/.config/Code/User/settings.json \
+    && chown -R user:user /home/user/.config
+
 # python-xlib resolves auth by an exact (family, host, display) match — it
 # ignores the FamilyWild entries the base Xauthority ships. Each boot adds a
 # FamilyLocal entry for the runtime's hostname carrying the same cookie to

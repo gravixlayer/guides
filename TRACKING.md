@@ -34,10 +34,13 @@ port timing recorded here, deadline: within one week of launch):
       pinning awaits a first full benchmark run with a model key).
 - [ ] Full benchmark run with a model key (needs `OPENAI_API_KEY` or
       `ANTHROPIC_API_KEY`); infrastructure is verified without one.
-- [ ] VS Code first-run onboarding: current VS Code shows a sign-in/theme
-      flow upstream's reference images did not. The oracle demonstrates
-      clearing it; a template-level suppression (pre-seeded state) is the
-      fidelity improvement, not yet scheduled.
+- [x] VS Code first-run onboarding: suppressed at template level —
+      `osworld.Dockerfile` pre-seeds VS Code's application-storage db
+      (`__$__isNewStorageMarker = false`, `welcomeOnboarding.state =
+      true`) plus a settings.json covering the setting gate and the rest
+      of the modal class, so episodes see the editor directly. The
+      probe's click-through steps stay as an inert fallback. Validation
+      lands with the next template rebuild + re-probe.
 - [x] The pre-fix `osworld` template was deleted 2 Dec after
       `osworld-96616b08` passed a full clean `--verify` run (template reuse
       path included). Only the content-addressed template remains.

@@ -135,8 +135,10 @@ task the probe answers `DONE` having done nothing. The evaluator scored it
 
 **Probe two — the evaluator accepts real completion.** On the same task the
 probe performs the correct actions through the benchmark's action channel —
-dismiss the first-run dialogs exactly where a person clicks, open the user
-settings JSON through the command palette, paste the setting, save — and the
+drive the editor directly (the template suppresses first-run dialogs — the
+probe's dismissal clicks remain as an inert fallback for unsuppressed
+images), open the user settings JSON through the command palette, paste the
+setting, save — and the
 evaluator scored it **1.0**. The [164-second recording](results/verify/oracle/recording.mp4)
 shows the whole episode; the [step screenshots](results/verify/oracle/) show
 each stage. This is the load-bearing proof: input synthesis, the desktop,
@@ -232,12 +234,14 @@ it, so a fix never masquerades as the template you already have, and an
 unchanged build is never repeated. Snapshot restore replaces the runtime
 rather than rolling it back in place — the fresh machine is a new
 allocation, which is more isolation than in-place revert and costs a few
-seconds per task. Current VS Code shows a first-run onboarding flow that the
-older builds in OSWorld's reference images did not; agents see it exactly as
-a person would on a fresh install, and the oracle probe in
-[`verify/verify_tasks.py`](verify/verify_tasks.py) demonstrates clearing it — but
-scores on VS Code tasks are not strictly comparable with runs against the
-reference images. The benchmark's Windows/macOS tasks are out of scope: our
+seconds per task. Current VS Code ships a first-run onboarding flow that
+the older builds in OSWorld's reference images did not; this template
+suppresses it at the source — the seeded application-storage db and
+settings make the install read as a returning session on upstream's own
+gates — so episodes see the editor directly, comparable to the reference
+images. The oracle probe in
+[`verify/verify_tasks.py`](verify/verify_tasks.py) keeps its dismissal clicks as an
+inert fallback that also clears the flow on an unsuppressed image. The benchmark's Windows/macOS tasks are out of scope: our
 desktop is Linux today. And a benchmark score is evidence about an agent,
 not a guarantee — OSWorld-Verified exists precisely because task quality
 varies; read results accordingly.

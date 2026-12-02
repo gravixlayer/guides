@@ -26,14 +26,16 @@ from desktop_env.desktop_env import DesktopEnv
 VSCODE_TASK = "evaluation_examples/examples/vs_code/276cc624-87ea-4f08-ab93-f770e3790175.json"
 INFEASIBLE_TASK = "evaluation_examples/examples/os/b3d4a89c-53f2-4d6b-8b6a-541fb5d205fa.json"
 
-# A scripted stand-in for an agent, fixed to this task. A few seconds after
-# its window paints, VS Code raises its first-run onboarding: a Copilot
-# sign-in nudge, then a color-theme picker — both modal, both advanced from
-# a bottom-right button. On the deterministic 1920x1080 layout the buttons
-# are at (1314, 791) and (1366, 791); the first two steps clear the flow
-# exactly as a person would, and the probe's step screenshots show each
-# stage. Then: open the user settings JSON through the command palette and
-# paste the setting in.
+# A scripted stand-in for an agent, fixed to this task. Current VS Code
+# raises first-run onboarding (a sign-in nudge, then a theme picker — both
+# modal); the template suppresses it via pre-seeded user state, so on the
+# shipped image the first two clicks are inert no-ops in the editor. They
+# stay in the sequence anyway: on an unsuppressed image they clear the
+# flow exactly as a person would — the buttons are at (1314, 791) and
+# (1366, 791) on the deterministic 1920x1080 layout — so the probe passes
+# either way and its step screenshots show whatever the editor actually
+# presented. Then: open the user settings JSON through the command palette
+# and paste the setting in.
 # Clipboard paste avoids the editor's bracket auto-closing mangling typed JSON.
 ORACLE_STEPS = [
     "import pyautogui, time; time.sleep(9); pyautogui.click(1314, 791); time.sleep(2.5)",

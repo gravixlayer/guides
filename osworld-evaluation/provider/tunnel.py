@@ -19,6 +19,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import IO, NamedTuple, Optional
@@ -51,6 +52,9 @@ TUNNEL_START_TIMEOUT_SEC = 30.0
 TUNNEL_POLL_INTERVAL_SEC = 0.2
 LOCK_TIMEOUT = 15.0
 STDERR_TAIL_BYTES = 4096
+TUNNEL_RESPAWN_BACKOFF_SEC = 1.0
+TUNNEL_RESPAWN_BACKOFF_MAX_SEC = 30.0
+TUNNEL_RESPAWN_STABLE_SEC = 60.0
 
 
 def _get_lock_file() -> Path:
@@ -128,6 +132,9 @@ class SshTunnel:
 
     def __init__(self) -> None:
         self._proc: Optional[subprocess.Popen] = None
+        self._argv: Optional[list[str]] = None
+        self._spawned_at: float = 0.0
+        self._closing = threading.Event()
         self._stderr_sink: Optional[IO[bytes]] = None
         self._stderr_path: Optional[Path] = None
         self._key_path: Optional[Path] = None
@@ -157,6 +164,7 @@ class SshTunnel:
             )
 
         self.close()
+        self._closing.clear()
         key_path = self._write_key(private_key)
 
         forwards = tuple(zip(local_ports, guest_ports))
@@ -178,14 +186,9 @@ class SshTunnel:
         argv.append(f"{user}@{host}")
 
         logger.info("Opening Gravix SSH tunnel forwards: %s", forwards)
-        stderr_sink = self._open_stderr_sink()
+        self._argv = argv
         try:
-            self._proc = subprocess.Popen(
-                argv,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=stderr_sink,
-            )
+            self._spawn()
         except OSError:
             self.close()
             raise
@@ -205,6 +208,7 @@ class SshTunnel:
                 raise RuntimeError(error)
             try:
                 with socket.create_connection(("127.0.0.1", first_local_port), timeout=1):
+                    self._start_supervisor()
                     return local_ports
             except OSError:
                 time.sleep(TUNNEL_POLL_INTERVAL_SEC)
@@ -212,6 +216,92 @@ class SshTunnel:
         error = self._failure_message("Gravix SSH tunnel listener never appeared")
         self.close()
         raise RuntimeError(error)
+
+    def _spawn(self) -> None:
+        """Start one `ssh` process from ``self._argv`` with a fresh stderr sink."""
+        stderr_sink = self._open_stderr_sink()
+        try:
+            self._proc = subprocess.Popen(
+                self._argv,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=stderr_sink,
+            )
+        except OSError:
+            try:
+                stderr_sink.close()
+            except OSError:
+                pass
+            raise
+        self._spawned_at = time.monotonic()
+
+    def _start_supervisor(self) -> None:
+        threading.Thread(
+            target=self._supervise, name="gravix-ssh-supervisor", daemon=True
+        ).start()
+
+    def _supervise(self) -> None:
+        """Respawn the `ssh` process while the tunnel is meant to stay open.
+
+        An exit under an open tunnel is always an outage — the gateway
+        dropped the session or the network blinked — and without a respawn
+        every guest endpoint (screenshots, setup, execution, recording)
+        fails for the rest of the episode. Backoff doubles on repeated
+        churn and resets after a stable stretch. ``close()`` and a later
+        ``open()`` (which replaces ``self._proc``) both end the loop.
+        """
+        backoff = TUNNEL_RESPAWN_BACKOFF_SEC
+        while True:
+            proc = self._proc
+            if proc is None or self._argv is None:
+                return
+            proc.wait()
+            if self._closing.is_set() or self._proc is not proc:
+                return
+            uptime = time.monotonic() - self._spawned_at
+            if uptime > TUNNEL_RESPAWN_STABLE_SEC:
+                backoff = TUNNEL_RESPAWN_BACKOFF_SEC
+            else:
+                backoff = min(backoff * 2, TUNNEL_RESPAWN_BACKOFF_MAX_SEC)
+            logger.warning(
+                "Gravix SSH tunnel exited after %.1fs (status %s); respawning in %.0fs",
+                uptime,
+                proc.returncode,
+                backoff,
+            )
+            self._close_stderr_sink()
+            if self._closing.wait(backoff):
+                return
+            # A re-open() cleared the flag — only respawn while this
+            # supervisor's tunnel is still the live one.
+            if self._proc is not proc or self._argv is None:
+                return
+            try:
+                self._spawn()
+            except OSError as exc:
+                # Keep self._proc on the dead process: the next pass waits
+                # on it (already exited), re-passes the guards, and retries
+                # with the escalated backoff rather than a hot loop or a
+                # permanently unsupervised tunnel.
+                logger.warning("Gravix SSH tunnel respawn failed: %s; retrying", exc)
+                if self._closing.wait(backoff):
+                    return
+                continue
+            logger.info("Gravix SSH tunnel respawned")
+            # close() can race the respawn: it captured the dead proc
+            # before _spawn published this one — a closing flag seen now
+            # means the new process must not leak under a closed tunnel.
+            if self._closing.is_set():
+                leaked = self._proc
+                self._proc = None
+                if leaked is not None:
+                    leaked.terminate()
+                    try:
+                        leaked.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        leaked.kill()
+                        leaked.wait()
+                return
 
     def allocate_and_open(
         self,
@@ -289,8 +379,10 @@ class SshTunnel:
         return f"{message}\nssh stderr (last {STDERR_TAIL_BYTES} bytes):\n{stderr}"
 
     def close(self) -> None:
+        self._closing.set()
         proc = self._proc
         self._proc = None
+        self._argv = None
         try:
             if proc is not None and proc.poll() is None:
                 try:

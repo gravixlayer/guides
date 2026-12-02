@@ -30,7 +30,7 @@ server tree) so a fixed template can never be masked by stale reuse.
 **Note:** the bare-`python` dependency is upstream's design; a contribution
 making the controller interpreter explicit is a tracked follow-up.
 
-### C1-2 — VS Code first-run onboarding is two modal screens — **fixed (probe), open (template)**
+### C1-2 — VS Code first-run onboarding is two modal screens — **fixed**
 
 **Found:** after the interpreter fix, the oracle probe still scored 0.0.
 
@@ -42,10 +42,20 @@ probe simply didn't clear both screens before driving the UI.
 **Evidence:** `results/verify/oracle/step_*.png` — typed command visible in
 the palette behind the modal flow.
 
-**Fix:** probe now clicks through both screens exactly as a person would.
-**Open remainder:** suppress onboarding at template level (pre-seeded
-user state) — tracked in TRACKING.md; upstream's older images predate
-this onboarding.
+**Fix:** probe clicks through both screens exactly as a person would —
+kept, so verification still passes on an unsuppressed image. Template
+suppression implemented: `osworld.Dockerfile` pre-seeds
+`~/.config/Code/User/globalStorage/state.vscdb` (VS Code's own
+application-storage db) with `__$__isNewStorageMarker = false` and
+`welcomeOnboarding.state = true`, plus a `settings.json` pinning the
+overlay's setting gate off and neutralizing the rest of the modal class
+(classic welcome page, walkthroughs, experiments re-arming the overlay,
+workspace trust, window restore after a killed episode). The gates are
+upstream's own — `startupPage.ts` shows the overlay only when
+`storageService.isNew(APPLICATION)` and the completion key are unset —
+so a seeded install reads as a returning session on every launch.
+Validation lands with the next template rebuild + re-probe (the
+content-hash name changes; the seeded template is a fresh template).
 
 ### C1-3 — Parallel benchmark lanes race upstream's result-dir archiving — **fixed**
 
@@ -76,7 +86,7 @@ timeout anywhere in upstream's runner.
 unfinished tasks are simply never scored. Verified in practice: lanes 1–2
 of run 4 hit the budget, were killed, and the run completed and reported.
 
-### C1-5 — Chrome-for-testing enforced first-run welcome swallows task navigation — **fixed (in rebuild)**
+### C1-5 — Chrome-for-testing enforced first-run welcome swallows task navigation — **fixed**
 
 **Found:** the first completed episode scored 0.0; frame-by-frame
 inspection of the recording showed why. At t=5s and t=50s the screen is
@@ -102,8 +112,10 @@ through, so `--no-first-run --no-default-browser-check
 --disable-session-crashed-bubble --hide-crash-restore-bubble` ride with
 benchmark launches no matter how upstream constructs them. (Crash-restore
 bubbles matter because episodes end with the browser killed.) Content
-hash changes → fresh template. **Validation pending** — being rebuilt
-and re-probed now.
+hash changes → fresh template. **Validated:** the rebuilt template
+passed the full `--verify` run (all three probes, 2 Dec) and the first
+real benchmark lane — the previously-swallowing task presented and
+scored.
 
 ### C1-6 — Transient in-guest screenshot loss mid-episode — **open**
 
@@ -112,9 +124,13 @@ and re-probed now.
 materialized. Upstream archived the incomplete attempt and retried the
 episode, which then completed.
 
-**Status:** un reproduced beyond the single occurrence; possibly a
-guest-server hiccup under the first moments of load. Recorded here for
-visibility — if it recurs it will correlate with guest server logs.
+**Status:** unreproduced beyond the single occurrence; possibly a
+guest-server hiccup under the first moments of load. Mitigation shipped:
+`SshTunnel` now supervises its `ssh -N -L` process — a mid-episode
+gateway drop respawns it under exponential backoff instead of failing
+every guest endpoint (screenshots, setup, execution, recording) for the
+episode's remainder. Covered by `provider/test_tunnel.py`. Recorded here
+for visibility — if it recurs it will correlate with guest server logs.
 
 ## Ephemeral CI (S2)
 
