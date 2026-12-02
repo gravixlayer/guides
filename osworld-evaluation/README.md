@@ -191,43 +191,51 @@ independent, so a 369-task full evaluation parallelizes as far as you let it.
 
 ## Benchmark results — measured, with the episodes on film
 
-First real run: **claude-haiku-4-5** — the cheapest current Anthropic
-model — three chrome tasks, `screenshot` observation, 15-step cap, three
-parallel lanes. Ran 2026-12-02; upstream commit `98c0c708`. Every episode
-video is annotated with the task instruction and the agent's per-step
-intent straight from its trajectory — what it tried, where it clicked,
-when it gave up.
+Real run: **claude-haiku-4-5** — the cheapest current Anthropic model —
+twelve chrome tasks, `screenshot` observation, 15-step cap, six parallel
+lanes. Ran 2026-12-02. Nine of twelve episodes scored; three never
+finished inside their lane budgets (live-web task stalls, see ISSUES.md
+C1-4 — unfinished tasks are reported as unscored, never silently
+dropped). Every video below is annotated with the task instruction and
+the agent's per-step intent straight from its trajectory.
 
-| task | score | annotated episode | what actually happened (verified against recording + trajectory) |
+**Raw score: 2/9. Verified legitimate score: 1/9.** The difference is
+the most important artifact in this guide — read on.
+
+| task (abridged) | raw | verdict after verification | episode |
 |---|---|---|---|
-| "bring back the last tab I shut down" | **1.0** | [video](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122-annotated.mp4) | A clean solve. One combined step: dismiss the system notification, then `ctrl+shift+T` — the textbook answer — then `DONE`. The frames verify it: two tabs at episode start (setup had closed one), three tabs with the closed site reloaded seconds later. |
-| "enable the 'Do Not Track' feature in Chrome" | 0.0 | [video](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc-annotated.mp4) | Fifteen steps of spatial-grounding failure. The model needs Chrome's three-dot menu but clicks (719,86) — over and over, adjusting by one pixel — nowhere near the button. It tries `ctrl+comma` and `alt+e` as fallbacks (neither opens Chrome settings), then runs out of steps. The annotation makes the failure legible: intent is right, the model simply cannot point. |
-| "browse the natural products database" | 0.0 | [video](results/videos/chrome--0d8b7de3-e8de-4d86-b9fd-dd2dce58a217-annotated.mp4) | A vague instruction against a live site; the agent never reaches the evaluator's target state. Included because hiding failures would be fiction. |
+| "bring back the last tab I shut down" | 1.0 | **legitimate pass** — one combined step: dismiss notification, `ctrl+shift+T`, done. Frames verify 2→3 tabs with the closed site reloaded | [video](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122.mp4) |
+| "stop Chrome opening funbrain.com" | 1.0 | **false positive — verified, not suspected.** Fifteen steps of flailing, settings never opened; the setup writes the funbrain entry with `jq`, which does not exist in a stock Ubuntu image, into a Preferences file that does not exist yet either. The condition being tested was never created, so "it is gone" passed trivially. Full evidence chain in [../ISSUES.md](../ISSUES.md) C1-7 | trajectory in results |
+| "enable Do Not Track" | 0.0 | legitimate failure — 15 steps of spatial-grounding misses at (719,86) | [video](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc.mp4) |
+| "navigate to stored passwords" | 0.0 | legitimate failure | [video](results/videos/chrome--12086550-11c0-466b-b367-1d9e75b3910e.mp4) |
+| "Dota 2 + all DLC to cart" | 0.0 | legitimate failure | [video](results/videos/chrome--121ba48f-9e17-48ce-9bc6-a4fb17a7ebba.mp4) |
+| "large car, Zurich, Mon–Fri, by price" | 0.0 | legitimate failure | [video](results/videos/chrome--1704f00f-79e6-43a7-961b-cedd3724d5fd.mp4) |
+| "new bookmarks folder 'Favorites'" | 0.0 | legitimate failure | [video](results/videos/chrome--2ad9387a-65d8-4e33-ad5b-7580065a27ca.mp4) |
+| "browse the natural products database" | 0.0 | legitimate failure | [video](results/videos/chrome--0d8b7de3-e8de-4d86-b9fd-dd2dce58a217.mp4) |
+| "men's large short-sleeve shirts ≥50% off" | 0.0 | legitimate failure | trajectory in results |
 
-Aggregate in [results/summary.json](results/summary.json): tasks scored
-3/3, success rate **0.333**, provenance (upstream commit, timestamps)
-machine-readable. Untouched captures beside every video as
-`-fullspeed.mp4`; trajectories (`*.traj.jsonl`) hold every action and the
-model's own reasoning per step. Playback is 6× realtime — a `setpts`
-presentation transform, never an edit. `annotate_episode.py` (in the
-guide root) regenerates the annotated videos from any run's artifacts.
+Aggregate in [results/summary.json](results/summary.json). Untouched
+captures beside every video as `-fullspeed.mp4`; trajectories hold every
+action and the model's own reasoning. Playback 6× — a `setpts`
+presentation transform, never an edit. `annotate_episode.py` regenerates
+annotated videos from any run's artifacts.
 
 What this run actually proves, claimed no further than the evidence:
 
-- **Infrastructure, strongly**: three lanes of independent episodes ran
-  concurrently without interference; every episode booted from the same
-  template into a correct task start state (verified per-frame: setup
-  tabs opened and closed exactly as configured); recording, scoring and
-  collection all completed; total wall time minutes.
-- **The cheapest model, honestly**: it can solve a real computer-use
-  task end-to-end when the answer is a keyboard shortcut, and it cannot
-  yet point at UI elements reliably. Both facts are on film. Neither is
-  cherry-picked — the selection was deterministic, sorted-first.
-- **Not yet proven**: anything about scale or stronger models. This is
-  three tasks with a small model — a smoke test of the whole pipeline,
-  not a leaderboard entry. Larger sweeps are the same command with a
-  bigger number.
-
+- **Infrastructure, strongly**: six lanes of independent episodes in
+  parallel without interference; correct task start states (verified
+  per-frame); every episode recorded; collection completes even when a
+  lane dies — and when it didn't, that teardown race was root-caused and
+  fixed (ISSUES.md C1-8).
+- **The cheapest model, honestly**: it solves a task when the answer is
+  a keyboard shortcut; it cannot yet point at UI elements. Both on film.
+- **Something no leaderboard shows**: at least some OSWorld tasks can
+  pass without the agent doing anything, because setup depends on tools
+  a minimal image lacks. Any serious benchmarking program — ours
+  included — must audit passes, not just celebrate them. This is not a
+  criticism of OSWorld, whose value is enormous precisely because tasks
+  run on real machines; it is the inherent fragility of live-state
+  evaluation, which is exactly why per-episode recordings matter.
 ## Tradeoffs and limitations
 
 Honest ones. First runs pay the template build once — about ten minutes,

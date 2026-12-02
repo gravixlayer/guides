@@ -124,7 +124,16 @@ def delete_runtime(client, runtime_id: str, raise_on_failure: bool) -> None:
             return
         except Exception as e:  # noqa: BLE001
             message = str(e).lower()
-            if "not found" in message or "notfound" in message or "404" in message:
+            if (
+                "not found" in message
+                or "notfound" in message
+                or "404" in message
+                or "already terminated" in message
+                or "already stopped" in message
+                or "already killed" in message
+            ):
+                # Termination is the desired end state — a runtime already
+                # there is success, however it worded the fact.
                 logger.info("Gravix runtime %s already gone: %s", runtime_id, e)
                 return
             last_err = e

@@ -2,14 +2,20 @@
   "model": "claude-haiku-4-5",
   "observation": "screenshot",
   "max_steps": 15,
-  "tasks_scored": 3,
-  "success_rate": 0.3333,
-  "recordings": 3,
+  "tasks_scored": 9,
+  "success_rate": 0.2222,
+  "recordings": 7,
   "upstream_commit": "98c0c7082d428ab7c713446b7e740b9c502374d9",
-  "ran_at": "2026-12-02T16:02:41.645Z",
+  "ran_at": "2026-12-02T18:07:52.381Z",
   "scores": {
     "chrome/030eeff7-b492-4218-b312-701ec99ee0cc": 0,
+    "chrome/2888b4e6-5b47-4b57-8bf5-c73827890774": 0,
     "chrome/06fe7178-4491-4589-810f-2e2bc9502122": 1,
-    "chrome/0d8b7de3-e8de-4d86-b9fd-dd2dce58a217": 0
+    "chrome/2ad9387a-65d8-4e33-ad5b-7580065a27ca": 0,
+    "chrome/0d8b7de3-e8de-4d86-b9fd-dd2dce58a217": 0,
+    "chrome/12086550-11c0-466b-b367-1d9e75b3910e": 0,
+    "chrome/3299584d-8f11-4457-bf4c-ce98f7600250": 1,
+    "chrome/121ba48f-9e17-48ce-9bc6-a4fb17a7ebba": 0,
+    "chrome/1704f00f-79e6-43a7-961b-cedd3724d5fd": 0
   }
 }

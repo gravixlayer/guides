@@ -132,6 +132,43 @@ every guest endpoint (screenshots, setup, execution, recording) for the
 episode's remainder. Covered by `provider/test_tunnel.py`. Recorded here
 for visibility — if it recurs it will correlate with guest server logs.
 
+### C1-7 — Evaluator false positives from setup-failure tasks: verified, documented — **upstream**
+
+**Found:** task `3299584d` (remove funbrain.com from Chrome startup pages)
+scored **1.0** while its own trajectory shows fifteen steps of pure
+flailing — the agent never opened settings once.
+
+**Verified root cause — not speculation:** the task setup writes the
+funbrain startup entry with
+`jq '. + {...}' ~/.config/google-chrome/Default/Preferences`. `jq` does
+not exist in the template (nor in a stock ubuntu:24.04), and the
+Preferences file itself does not exist before Chrome's first launch —
+setup runs before launch. Two independent failures guarantee the funbrain
+state is never created, so the evaluator's "it is gone" check passes
+trivially. Evidence chain: grep of the template (zero jq), the full
+trajectory (no settings interaction in any step), the evaluator config
+(read directly from the upstream checkout).
+
+**Lesson encoded in the guide:** a benchmark score is a claim about a
+machine state transition; whenever a score looks surprising in either
+direction, read the trajectory and the evaluator config before believing
+it. The README's results table carries per-task verdicts for exactly
+this reason.
+
+### C1-8 — Teardown race: "runtime is already terminated" rejected as failure — **fixed**
+
+**Found:** a lane crashed at teardown with
+`GravixLayerBadRequestError: runtime is already terminated`, rejecting the
+lane's promise and skipping result collection for the whole run.
+
+**Root cause:** `delete_runtime` treated "not found" as success (the
+correct end state) but not the semantically identical "already
+terminated" — the control plane words the same condition differently
+depending on which path terminated the runtime first.
+
+**Fix:** provider `lifecycle.py` now treats every phrasing of
+"already in the terminal state" as success. Kill is idempotent in intent.
+
 ## Ephemeral CI (S2)
 
 ### S2-1 — *(none found)* — **clean**
