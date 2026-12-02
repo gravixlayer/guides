@@ -177,12 +177,12 @@ export function templateName(providerDir: string, serverDir: string): string {
 
 /** Copy the provider in and wrap the benchmark's factory so `gravix`
  *  resolves — appended once, independent of upstream's factory layout. */
-function installProvider(): void {
-  cpSync(join(GUIDE, "provider"), join(UPSTREAM, "desktop_env", "providers", "gravix"), { recursive: true });
-  copyFileSync(join(GUIDE, "verify", "verify_tasks.py"), join(UPSTREAM, "gravix_verify_tasks.py"));
-  const envPy = join(UPSTREAM, "desktop_env", "desktop_env.py");
+export function installProvider(upstream = UPSTREAM, guide = GUIDE): void {
+  cpSync(join(guide, "provider"), join(upstream, "desktop_env", "providers", "gravix"), { recursive: true });
+  copyFileSync(join(guide, "verify", "verify_tasks.py"), join(upstream, "gravix_verify_tasks.py"));
+  const envPy = join(upstream, "desktop_env", "desktop_env.py");
   writeFileSync(envPy, markCleanStateProvider(readFileSync(envPy, "utf-8")));
-  const init = join(UPSTREAM, "desktop_env", "providers", "__init__.py");
+  const init = join(upstream, "desktop_env", "providers", "__init__.py");
   const src = readFileSync(init, "utf-8");
   if (src.includes(REGISTRATION_SENTINEL) || /provider_name\s*==\s*["']gravix["']/.test(src)) return;
   appendFileSync(init, `
@@ -261,8 +261,8 @@ function runLane(meta: string, o: Options): Promise<void> {
 
 /** Walk <result_dir>/<action_space>/<observation>/<model>/<domain>/<task>/ —
  *  the benchmark writes result.txt, recording.mp4 and traj.jsonl per task. */
-function collect(o: Options): Record<string, unknown> {
-  const videos = join(RESULTS, "videos");
+export function collect(o: Options, runs = RUNS, results = RESULTS, upstreamCommit?: string): Record<string, unknown> {
+  const videos = join(results, "videos");
   mkdirSync(videos, { recursive: true });
   const scores: Record<string, number> = {};
   let recorded = 0;
@@ -284,7 +284,7 @@ function collect(o: Options): Record<string, unknown> {
         }
     }
   };
-  walk(join(RUNS, "pyautogui", o.observation, o.model));
+  walk(join(runs, "pyautogui", o.observation, o.model));
   const scored = Object.values(scores).filter((s) => s >= 0);
   return {
     model: o.model,
@@ -293,7 +293,7 @@ function collect(o: Options): Record<string, unknown> {
     tasks_scored: scored.length,
     success_rate: scored.length ? Number((scored.reduce((a, b) => a + b, 0) / scored.length).toFixed(4)) : null,
     recordings: recorded,
-    upstream_commit: capture("git", ["rev-parse", "HEAD"], UPSTREAM),
+    upstream_commit: upstreamCommit ?? capture("git", ["rev-parse", "HEAD"], UPSTREAM),
     ran_at: new Date().toISOString(),
     scores,
   };

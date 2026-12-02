@@ -100,7 +100,7 @@ print(json.dumps(out, indent=2, sort_keys=True))
 `;
 
 /** Start the portal as a background process and block until it answers. */
-async function startPortal(sandbox: Runtime): Promise<void> {
+export async function startPortal(sandbox: Runtime): Promise<void> {
   await sandbox.file.write("/workspace/portal.py", PORTAL);
   await sandbox.runCmd("python3", { args: ["/workspace/portal.py"], background: true });
   const ready = await sandbox.runCmd("curl", {
@@ -114,7 +114,7 @@ async function startPortal(sandbox: Runtime): Promise<void> {
  *  step is synchronized on the page's own state: the navigate primitive
  *  returns once the page settles, and the submit is confirmed by polling the
  *  location rather than trusting one shot's timing. */
-async function signIn(sandbox: Runtime, browserId: string): Promise<void> {
+export async function signIn(sandbox: Runtime, browserId: string): Promise<void> {
   const nav = await sandbox.browser.navigate(browserId, `${PORTAL_URL}/`);
   if (!nav.settled) throw new Error(`portal navigation did not settle: ${JSON.stringify(nav)}`);
   await waitFor(sandbox, browserId, "!!document.querySelector('#email')", true, 10_000, "login form render");
@@ -129,7 +129,7 @@ async function signIn(sandbox: Runtime, browserId: string): Promise<void> {
 /** Click a report link and return the guest path of the completed download.
  *  The browser stores downloads under its own names; the API's `path` is
  *  the source of truth. */
-async function download(sandbox: Runtime, browserId: string, name: string): Promise<string> {
+export async function download(sandbox: Runtime, browserId: string, name: string): Promise<string> {
   await sandbox.browser.click(browserId, css(`a[href='/download/${name}']`));
   const entries = await sandbox.browser.downloads(browserId, { waitName: name, timeoutMs: DOWNLOAD_TIMEOUT_MS });
   const entry = entries.find((d) => d.filename === name && d.state === "completed");
@@ -143,14 +143,25 @@ async function main(): Promise<void> {
   const outDir = new URL("../results/", import.meta.url).pathname;
   await mkdir(outDir, { recursive: true });
   const started = Date.now();
+  const client = new GravixLayer();
+  const sandbox = await client.runtime.create({ template: TEMPLATE });
+  console.log(`runtime ${sandbox.runtimeId}: created (${TEMPLATE})`);
+  const summary = await execute(sandbox, outDir, started);
+  console.log(summary);
+  console.log(`artifacts: results/summary.json, results/${REPORTS.join(", results/")}`);
+}
+
+/**
+ * The whole lifecycle given a machine: portal up, sign in, download, analyze,
+ * pull artifacts — machine destroyed on every path. Exported so tests can
+ * drive it with a scripted fake runtime.
+ */
+export async function execute(sandbox: Runtime, outDir: string, started = Date.now()): Promise<string> {
   const marks: Record<string, number> = {};
   const mark = (k: string) => {
     marks[k] = Number(((Date.now() - started) / 1000).toFixed(1));
   };
-  const client = new GravixLayer();
-  const sandbox = await client.runtime.create({ template: TEMPLATE });
   mark("create");
-  console.log(`runtime ${sandbox.runtimeId}: created (${TEMPLATE})`);
   try {
     await startPortal(sandbox);
     mark("portal");
@@ -179,10 +190,9 @@ async function main(): Promise<void> {
       const file = await sandbox.file.read(paths[i]);
       await writeFile(`${outDir}${name}`, file.content);
     }
-    console.log(summary);
-    console.log(`artifacts: results/summary.json, results/${REPORTS.join(", results/")}`);
     mark("artifacts");
     console.log(`elapsed: ${marks.artifacts}s total — stage marks: ${JSON.stringify(marks)}`);
+    return summary;
   } finally {
     await sandbox.kill();
     console.log(`runtime ${sandbox.runtimeId}: destroyed`);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseArgs, validateRepo, validateRef, DEMO_PROJECT } from "./main.js";
+import { parseArgs, validateRepo, validateRef, DEMO_PROJECT, run } from "./main.js";
 
 test("parseArgs: demo mode needs no repo", () => {
   const a = parseArgs(["--demo"]);
@@ -36,4 +36,58 @@ test("demo project is a complete runnable pytest suite", () => {
   assert.deepEqual(Object.keys(DEMO_PROJECT).sort(), ["calc.py", "requirements.txt", "test_calc.py"]);
   assert.match(DEMO_PROJECT["test_calc.py"], /from calc import/);
   assert.match(DEMO_PROJECT["requirements.txt"], /pytest==\d/);
+});
+
+// ---- Orchestration coverage: run() against a scripted fake runtime ----
+
+type Cmd = { cmd: string; args?: string[]; workingDir?: string };
+interface FakeResult { success: boolean; exitCode: number; stdout: string; stderr: string }
+
+function fakeRuntime(script: (c: Cmd) => FakeResult) {
+  const calls: Cmd[] = [];
+  const writes: Array<[string, string]> = [];
+  let killed = false;
+  const runtime = {
+    runtimeId: "fake-rt",
+    file: { write: async (path: string, content: string) => { writes.push([path, content]); } },
+    runCmd: async (cmd: string, opts: { args?: string[]; workingDir?: string } = {}) => {
+      const c = { cmd, args: opts.args, workingDir: opts.workingDir };
+      calls.push(c);
+      return script(c);
+    },
+    kill: async () => { killed = true; },
+  };
+  return { runtime: runtime as unknown as Parameters<typeof run>[0], calls, writes, killed: () => killed };
+}
+
+const ok: FakeResult = { success: true, exitCode: 0, stdout: "", stderr: "" };
+
+test("demo mode writes the project, installs deps, propagates the suite exit code, kills the machine", async () => {
+  const f = fakeRuntime((c) =>
+    c.args?.[0] === "-c" ? { success: false, exitCode: 5, stdout: "2 passed, 1 failed", stderr: "" } : ok);
+  const code = await run(f.runtime, { demo: true, cmd: "python -m pytest -q" });
+  assert.equal(code, 5); // the process exit code IS the suite's exit code
+  assert.ok(f.killed());
+  assert.deepEqual(f.writes.map(([p]) => p.split("/").pop()!).sort(), ["calc.py", "requirements.txt", "test_calc.py"]);
+  const pip = f.calls.find((c) => c.args?.includes("install"));
+  assert.ok(pip && pip.workingDir === "/workspace/app");
+});
+
+test("repo mode clones with `--` separator then checkouts the validated ref", async () => {
+  const f = fakeRuntime(() => ok);
+  const code = await run(f.runtime, { demo: false, repo: "https://github.com/pallets/itsdangerous.git", ref: "abc123", cmd: "pytest" });
+  assert.equal(code, 0);
+  const clone = f.calls.find((c) => c.args?.includes("clone"))!;
+  const sep = clone.args!.indexOf("--");
+  assert.ok(sep > 0 && clone.args![sep + 1] === "https://github.com/pallets/itsdangerous.git"); // URL can never be parsed as an option
+  const checkout = f.calls.find((c) => c.args?.[0] === "checkout")!;
+  assert.deepEqual(checkout.args, ["checkout", "--quiet", "abc123"]);
+  assert.equal(checkout.workingDir, "/workspace/app");
+});
+
+test("a failed setup step throws with stderr context and still destroys the machine", async () => {
+  const f = fakeRuntime((c) =>
+    c.args?.includes("install") ? { success: false, exitCode: 1, stdout: "", stderr: "ERROR: no matching distribution" } : ok);
+  await assert.rejects(run(f.runtime, { demo: true, cmd: "pytest" }), /dependency install failed \(exit 1\).*no matching distribution/);
+  assert.ok(f.killed()); // teardown survives the failure — nothing is priced while idle
 });

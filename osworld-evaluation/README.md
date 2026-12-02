@@ -147,7 +147,11 @@ Bluetooth on a machine with none, the probe answers `FAIL` — what a correct
 agent should answer — and the evaluator scores it **1.0**. A harness that
 scores infeasible tasks wrong punishes honest agents; this one does not.
 
-All three episodes booted from the same restored snapshot. The probe verdicts:
+All three episodes booted from the same restored snapshot. The linked
+`recording.mp4` files play at 2× — the house convention for watchability —
+and the untouched captures are committed beside them as
+`recording-fullspeed.mp4`; the speedup is a presentation transform
+(`setpts`), never an edit. The probe verdicts:
 
 | Probe | Task | Actions | Score | Expected | Verdict |
 |---|---|---:|---:|---:|---|

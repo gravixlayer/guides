@@ -75,18 +75,13 @@ async function prepare(sandbox: Runtime, a: Args): Promise<void> {
   await checked(sandbox, "checkout", "git", ["checkout", "--quiet", a.ref!], { workingDir: WORKDIR });
 }
 
-async function main(): Promise<number> {
-  if (!process.env.GRAVIXLAYER_API_KEY) throw new Error("GRAVIXLAYER_API_KEY is not set — the one required secret.");
-  const a = parseArgs(process.argv.slice(2));
-  if (!a.demo) {
-    if (!(a.repo && a.ref)) throw new Error("either --demo or both --repo and --ref are required");
-    // Validate before any machine exists — rejected input never costs a runtime.
-    validateRepo(a.repo);
-    validateRef(a.ref);
-  }
+/**
+ * The whole lifecycle given a machine: prepare, run the suite, destroy the
+ * machine even when the suite crashes. Exported so tests can drive it with a
+ * scripted fake runtime — the cloud never appears in unit tests.
+ */
+export async function run(sandbox: Runtime, a: Args): Promise<number> {
   const started = Date.now();
-  const sandbox = await new GravixLayer().runtime.create({ template: TEMPLATE });
-  console.log(`runtime ${sandbox.runtimeId}: created (${TEMPLATE})`);
   try {
     await prepare(sandbox, a);
     console.log(`running tests: ${a.cmd}`);
@@ -101,6 +96,20 @@ async function main(): Promise<number> {
     await sandbox.kill();
     console.log(`runtime ${sandbox.runtimeId}: destroyed`);
   }
+}
+
+async function main(): Promise<number> {
+  if (!process.env.GRAVIXLAYER_API_KEY) throw new Error("GRAVIXLAYER_API_KEY is not set — the one required secret.");
+  const a = parseArgs(process.argv.slice(2));
+  if (!a.demo) {
+    if (!(a.repo && a.ref)) throw new Error("either --demo or both --repo and --ref are required");
+    // Validate before any machine exists — rejected input never costs a runtime.
+    validateRepo(a.repo);
+    validateRef(a.ref);
+  }
+  const sandbox = await new GravixLayer().runtime.create({ template: TEMPLATE });
+  console.log(`runtime ${sandbox.runtimeId}: created (${TEMPLATE})`);
+  return run(sandbox, a);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

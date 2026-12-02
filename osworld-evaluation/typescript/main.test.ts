@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { hashTree, markCleanStateProvider, modelKeyEnv, parseOptions, parsePythonVersion, selectTasks, shard, supportedPython, templateName } from "./main.js";
+import { hashTree, markCleanStateProvider, modelKeyEnv, parseOptions, parsePythonVersion, selectTasks, shard, supportedPython, templateName, installProvider, collect } from "./main.js";
 
 const FIXTURE = { chrome: ["c2", "c1", "c3"], gimp: ["g1"], vs_code: ["v1", "v2"] };
 
@@ -112,4 +112,86 @@ test("hashTree: file order and paths are part of the digest", () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+// ---- Filesystem-fixture coverage: provider install and content addressing ----
+
+test("installProvider copies the tree, registers once, and patches the clean-state set", () => {
+  const dir = mkdtempSync(join(tmpdir(), "oswinst-"));
+  const upstream = join(dir, "up");
+  const guide = join(dir, "guide");
+  mkdirSync(join(upstream, "desktop_env", "providers"), { recursive: true });
+  mkdirSync(join(guide, "provider"), { recursive: true });
+  mkdirSync(join(guide, "verify"), { recursive: true });
+  writeFileSync(join(guide, "provider", "manager.py"), "# manager\n");
+  writeFileSync(join(guide, "verify", "verify_tasks.py"), "# probes\n");
+  writeFileSync(join(upstream, "desktop_env", "desktop_env.py"),
+    'x = 1\nif self.provider_name in {"docker"}:\n    pass\n');
+  writeFileSync(join(upstream, "desktop_env", "providers", "__init__.py"),
+    "def create_vm_manager_and_provider(provider_name, region, use_proxy=False):\n    pass\n");
+
+  installProvider(upstream, guide);
+  assert.ok(existsSync(join(upstream, "desktop_env", "providers", "gravix", "manager.py")));
+  assert.ok(existsSync(join(upstream, "gravix_verify_tasks.py")));
+  const env = readFileSync(join(upstream, "desktop_env", "desktop_env.py"), "utf-8");
+  assert.match(env, /"gravix", "docker"/);
+  const init = readFileSync(join(upstream, "desktop_env", "providers", "__init__.py"), "utf-8");
+  assert.match(init, /GravixVMManager/);
+
+  const before = readFileSync(join(upstream, "desktop_env", "providers", "__init__.py"), "utf-8");
+  installProvider(upstream, guide); // idempotent — registration is not duplicated
+  assert.equal(readFileSync(join(upstream, "desktop_env", "providers", "__init__.py"), "utf-8"), before);
+});
+
+test("markCleanStateProvider throws when upstream's provider set is gone", () => {
+  assert.throws(() => markCleanStateProvider("nothing relevant here"), /no longer has the clean-state/);
+  const extended = 'if self.provider_name in {"gravix", "docker"}:'; assert.equal(markCleanStateProvider(extended), extended); // already extended
+});
+
+test("templateName is stable for identical content and changes with any input byte", () => {
+  const mk = () => {
+    const d = mkdtempSync(join(tmpdir(), "oswtpl-"));
+    mkdirSync(join(d, "prov"), { recursive: true });
+    mkdirSync(join(d, "srv", "sub"), { recursive: true });
+    writeFileSync(join(d, "prov", "osworld.Dockerfile"), "FROM x\n");
+    writeFileSync(join(d, "prov", "build_template.py"), "build\n");
+    writeFileSync(join(d, "srv", "sub", "a.py"), "aaa\n");
+    return d;
+  };
+  const a = mk(), b = mk();
+  assert.equal(templateName(join(a, "prov"), join(a, "srv")), templateName(join(b, "prov"), join(b, "srv")));
+  writeFileSync(join(b, "srv", "sub", "a.py"), "aaX\n"); // one byte differs
+  assert.notEqual(templateName(join(a, "prov"), join(a, "srv")), templateName(join(b, "prov"), join(b, "srv")));
+  writeFileSync(join(b, "prov", "osworld.Dockerfile"), "FROM y\n");
+  assert.notEqual(templateName(join(a, "prov"), join(a, "srv")), templateName(join(b, "prov"), join(b, "srv")));
+  assert.match(templateName(join(a, "prov"), join(a, "srv")), /^osworld-[0-9a-f]{8}$/);
+});
+
+test("collect walks the benchmark layout, scores finite results, copies artifacts", () => {
+  const dir = mkdtempSync(join(tmpdir(), "oswcoll-"));
+  const runs = join(dir, "runs");
+  const results = join(dir, "results");
+  const taskDir = join(runs, "pyautogui", "screenshot", "claude-x", "chrome", "task-1");
+  mkdirSync(taskDir, { recursive: true });
+  writeFileSync(join(taskDir, "result.txt"), "1.0");
+  writeFileSync(join(taskDir, "recording.mp4"), "mp4-bytes");
+  writeFileSync(join(taskDir, "traj.jsonl"), "{}\n");
+  const t2 = join(runs, "pyautogui", "screenshot", "claude-x", "gimp", "task-2");
+  mkdirSync(t2, { recursive: true });
+  writeFileSync(join(t2, "result.txt"), "0.0");
+  const unfinished = join(runs, "pyautogui", "screenshot", "claude-x", "gimp", "task-3");
+  mkdirSync(unfinished, { recursive: true }); // no result.txt — never scored
+
+  const out = collect(
+    { model: "claude-x", observation: "screenshot", maxSteps: 15 } as Parameters<typeof collect>[0],
+    runs, results, "deadbeef",
+  );
+  assert.equal(out.tasks_scored, 2);
+  assert.equal(out.success_rate, 0.5);
+  assert.equal(out.recordings, 1);
+  assert.deepEqual(out.scores, { "chrome/task-1": 1, "gimp/task-2": 0 });
+  assert.equal(out.upstream_commit, "deadbeef");
+  assert.equal(readFileSync(join(results, "videos", "chrome--task-1.mp4"), "utf-8"), "mp4-bytes");
+  assert.ok(existsSync(join(results, "videos", "chrome--task-1.traj.jsonl")));
+  assert.ok(!existsSync(join(results, "videos", "gimp--task-2.mp4"))); // no recording, nothing copied
 });
