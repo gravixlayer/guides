@@ -187,6 +187,43 @@ task means every lane boots from byte-identical state. The parallelism ceiling
 is your quota, not your hardware: machines are cheap to start and tasks are
 independent, so a 369-task full evaluation parallelizes as far as you let it.
 
+## Benchmark results — measured, with the episodes on film
+
+First real run: **claude-haiku-4-5** — the cheapest current Anthropic
+model — three chrome tasks, `screenshot` observation, 15-step cap, three
+parallel lanes. Ran 2026-12-02; upstream commit `98c0c708`.
+
+| task | score | episode video (2×) | raw capture | trajectory |
+|---|---|---|---|---|
+| `chrome/030eeff7…` | 0.0 | [mp4](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc.mp4) | [fullspeed](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc-fullspeed.mp4) | [jsonl](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc.traj.jsonl) |
+| `chrome/06fe7178…` | **1.0** | [mp4](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122.mp4) | [fullspeed](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122-fullspeed.mp4) | [jsonl](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122.traj.jsonl) |
+| `chrome/0d8b7de3…` | 0.0 | [mp4](results/videos/chrome--0d8b7de3-e8de-4d86-b9fd-dd2dce58a217.mp4) | [fullspeed](results/videos/chrome--0d8b7de3-e8de-4d86-b9fd-dd2dce58a217-fullspeed.mp4) | [jsonl](results/videos/chrome--0d8b7de3-e8de-4d86-b9fd-dd2dce58a217.traj.jsonl) |
+
+Aggregate in [results/summary.json](results/summary.json): tasks scored
+3/3, success rate **0.333**. Machine-readable provenance includes the
+upstream commit and run timestamp.
+
+How to read these numbers honestly:
+
+- **The 1.0 is real and it is instructive.** Watch the episode: the task
+  setup opens three live travel sites in tabs, and the cheapest model
+  navigates them to completion. OSWorld's evaluator checks machine state,
+  not self-report — the pass is the benchmark's measurement, not ours.
+- **The 0.0s are real too.** OSWorld is deliberately hard; published
+  results for frontier models are far below saturation, and a
+  cost-optimized model is not expected to score highly. We publish the
+  failures with their recordings exactly as the pass — the videos are
+  the evidence either way.
+- **What this run proves about infrastructure**: episodes booted clean
+  from the same template, three lanes ran concurrently without
+  interference, every episode was recorded end-to-end, and the whole
+  sweep finished and reported in minutes. The defects found along the
+  way — and there were real ones — are documented with evidence in
+  [../ISSUES.md](../ISSUES.md).
+- Videos play at 2× for watchability; the untouched captures are beside
+  them as `-fullspeed.mp4`. The speedup is a `setpts` presentation
+  transform, never an edit.
+
 ## Tradeoffs and limitations
 
 Honest ones. First runs pay the template build once — about ten minutes,

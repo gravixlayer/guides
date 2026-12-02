@@ -1,0 +1,15 @@
+{
+  "model": "claude-haiku-4-5",
+  "observation": "screenshot",
+  "max_steps": 15,
+  "tasks_scored": 3,
+  "success_rate": 0.3333,
+  "recordings": 3,
+  "upstream_commit": "98c0c7082d428ab7c713446b7e740b9c502374d9",
+  "ran_at": "2026-12-02T16:02:41.645Z",
+  "scores": {
+    "chrome/030eeff7-b492-4218-b312-701ec99ee0cc": 0,
+    "chrome/06fe7178-4491-4589-810f-2e2bc9502122": 1,
+    "chrome/0d8b7de3-e8de-4d86-b9fd-dd2dce58a217": 0
+  }
+}
