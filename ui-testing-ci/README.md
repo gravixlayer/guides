@@ -1,4 +1,4 @@
-# End-to-end UI testing in CI — real browser, red then green
+# Browser testing in CI — real browser, red then green
 
 You finish this guide with a pull-request check that walks a checkout flow in
 a real browser inside an ephemeral runtime — and the exact evidence reviewers
