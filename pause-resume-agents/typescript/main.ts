@@ -14,7 +14,7 @@
  */
 import { GravixLayer } from "gravixlayer";
 
-const TEMPLATE = "base-small";
+const TEMPLATE = process.env.GUIDE_TEMPLATE ?? "base-large";
 const WORKDIR = "/workspace/stateful";
 
 export interface Args {

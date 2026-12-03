@@ -3,7 +3,7 @@
 You finish this guide with a development environment — dependencies installed,
 dev server running — captured as a warm snapshot, plus a measured comparison:
 booting the environment cold versus restoring it warm. The measured run below
-shows a 27.8x speedup at median, with every machine and the snapshot itself
+shows a 32.5x speedup at median, with every machine and the snapshot itself
 cleaned up afterwards.
 
 *Gravix Layer engineering · Repository: [`instant-dev-environments/`](https://github.com/gravixlayer/guides/tree/main/instant-dev-environments)*
@@ -66,9 +66,9 @@ Measured run — flask + numpy dependency install as the cold ritual, three
 boots per path, full transcript in [`artifacts/cold-vs-warm.txt`](artifacts/cold-vs-warm.txt):
 
 ```
-cold boots (3):  6.9s 6.9s 7.0s  → median 6.9s
-warm boots (3):  0.5s 0.2s 0.2s  → median 0.2s
-speedup at median: 27.8x
+cold boots (3):  7.0s 6.9s 6.8s  → median 6.9s
+warm boots (3):  0.4s 0.2s 0.2s  → median 0.2s
+speedup at median: 32.5x
 ```
 
 ## What the measurement does and does not say

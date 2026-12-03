@@ -12,7 +12,7 @@
  */
 import { GravixLayer } from "gravixlayer";
 
-const TEMPLATE = process.env.GUIDE_TEMPLATE ?? "base-small";
+const TEMPLATE = process.env.GUIDE_TEMPLATE ?? "base-large";
 const WORKDIR = "/workspace/job";
 
 export interface Args {

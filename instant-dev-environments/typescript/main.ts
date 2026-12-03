@@ -13,7 +13,7 @@
  */
 import { GravixLayer } from "gravixlayer";
 
-const TEMPLATE = "base-small";
+const TEMPLATE = process.env.GUIDE_TEMPLATE ?? "base-large";
 const WORKDIR = "/workspace/dev";
 const SNAP_NAME = `devwarm-${process.pid}`;
 
@@ -165,7 +165,7 @@ async function main(): Promise<number> {
   const a = parseArgs(process.argv.slice(2));
   const gx = new GravixLayer();
   const client: ClientLike = {
-    create: async (opts) => (await gx.runtime.create({ template: TEMPLATE, ...(opts?.snapshot ? { snapshot: opts.snapshot } : {}) })) as unknown as RuntimeLike,
+    create: async (opts) => (await gx.runtime.create(opts?.snapshot ? { snapshot: opts.snapshot } : { template: TEMPLATE })) as unknown as RuntimeLike,
     createSnapshot: async (id, name, opts) => gx.snapshots.create(id, name, opts as { kind?: "hot" | "cold" }),
     deleteSnapshot: async (name) => gx.snapshots.delete(name),
   };
