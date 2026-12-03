@@ -189,9 +189,9 @@ task means every lane boots from byte-identical state. The parallelism ceiling
 is your quota, not your hardware: machines are cheap to start and tasks are
 independent, so a 369-task full evaluation parallelizes as far as you let it.
 
-## Benchmark results — measured, with the episodes on film
+## Benchmark results — measured, with per-episode recordings
 
-Real run: **claude-haiku-4-5** — the cheapest current Anthropic model —
+Measured run: **claude-haiku-4-5**, a small entry-level model —
 twelve chrome tasks, `screenshot` observation, 15-step cap, six parallel
 lanes. Ran 2026-12-02. Nine of twelve episodes scored; three never
 finished inside their lane budgets (live-web task stalls, see ISSUES.md
@@ -199,14 +199,14 @@ C1-4 — unfinished tasks are reported as unscored, never silently
 dropped). Every video below is annotated with the task instruction and
 the agent's per-step intent straight from its trajectory.
 
-**Raw score: 2/9. Verified legitimate score: 1/9.** The difference is
-the most important artifact in this guide — read on.
+**Raw score: 2/9. Verified legitimate score: 1/9.** The difference
+is the most instructive output of this evaluation.
 
 | task (abridged) | raw | verdict after verification | episode |
 |---|---|---|---|
 | "bring back the last tab I shut down" | 1.0 | **legitimate pass** — one combined step: dismiss notification, `ctrl+shift+T`, done. Frames verify 2→3 tabs with the closed site reloaded | [video](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122.mp4) |
-| "stop Chrome opening funbrain.com" | 1.0 | **false positive — verified, not suspected.** Fifteen steps of flailing, settings never opened; the setup writes the funbrain entry with `jq`, which does not exist in a stock Ubuntu image, into a Preferences file that does not exist yet either. The condition being tested was never created, so "it is gone" passed trivially. Full evidence chain in [../ISSUES.md](../ISSUES.md) C1-7 | trajectory in results |
-| "enable Do Not Track" | 0.0 | legitimate failure — 15 steps of spatial-grounding misses at (719,86) | [video](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc.mp4) |
+| "stop Chrome opening funbrain.com" | 1.0 | **false positive — verified against the upstream configs.** Fifteen steps in which settings were never opened; the setup writes the funbrain entry with `jq`, which does not exist in a stock Ubuntu image, into a Preferences file that does not exist yet either. The condition being tested was never created, so "it is gone" passed trivially. Full evidence chain in [../ISSUES.md](../ISSUES.md) C1-7 | trajectory in results |
+| "enable Do Not Track" | 0.0 | legitimate failure — 15 steps of spatial-grounding misses at (719,86), visible in the annotated recording | [video](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc.mp4) |
 | "navigate to stored passwords" | 0.0 | legitimate failure | [video](results/videos/chrome--12086550-11c0-466b-b367-1d9e75b3910e.mp4) |
 | "Dota 2 + all DLC to cart" | 0.0 | legitimate failure | [video](results/videos/chrome--121ba48f-9e17-48ce-9bc6-a4fb17a7ebba.mp4) |
 | "large car, Zurich, Mon–Fri, by price" | 0.0 | legitimate failure | [video](results/videos/chrome--1704f00f-79e6-43a7-961b-cedd3724d5fd.mp4) |
@@ -222,20 +222,20 @@ annotated videos from any run's artifacts.
 
 What this run actually proves, claimed no further than the evidence:
 
-- **Infrastructure, strongly**: six lanes of independent episodes in
+- **Infrastructure**: six lanes of independent episodes in
   parallel without interference; correct task start states (verified
   per-frame); every episode recorded; collection completes even when a
   lane dies — and when it didn't, that teardown race was root-caused and
   fixed (ISSUES.md C1-8).
-- **The cheapest model, honestly**: it solves a task when the answer is
-  a keyboard shortcut; it cannot yet point at UI elements. Both on film.
-- **Something no leaderboard shows**: at least some OSWorld tasks can
-  pass without the agent doing anything, because setup depends on tools
-  a minimal image lacks. Any serious benchmarking program — ours
-  included — must audit passes, not just celebrate them. This is not a
-  criticism of OSWorld, whose value is enormous precisely because tasks
-  run on real machines; it is the inherent fragility of live-state
-  evaluation, which is exactly why per-episode recordings matter.
+- **The small model, measured**: it solves tasks whose answer is a
+  keyboard shortcut; it cannot yet reliably point at UI elements. Both
+  observations are visible in the recordings.
+- **A property of live-state evaluation**: at least some OSWorld tasks
+  can pass without the agent acting, because setup depends on tools a
+  minimal image lacks. This is inherent to state-based evaluation on real
+  machines — the property that makes OSWorld valuable — and it means
+  serious benchmarking programs must audit passes, not only count them.
+  Per-episode recordings are what make that audit possible.
 ## Tradeoffs and limitations
 
 Honest ones. First runs pay the template build once — about ten minutes,
