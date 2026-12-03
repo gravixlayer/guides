@@ -6,7 +6,8 @@
   "scripts": {
     "start": "tsx main.ts",
     "clean": "tsx main.ts --clean",
-    "test": "NODE_ENV=test node --import tsx --test main.test.ts"
+    "test": "NODE_ENV=test node --import tsx --test main.test.ts",
+    "test:coverage": "tsx --test --experimental-test-coverage main.test.ts"
   },
   "dependencies": {
     "gravixlayer": "^0.1.57"
