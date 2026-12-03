@@ -1,0 +1,19 @@
+{
+  "name": "parallel-agent-execution",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx main.ts",
+    "test": "tsx --test main.test.ts",
+    "test:coverage": "tsx --test --experimental-test-coverage main.test.ts"
+  },
+  "dependencies": {
+    "gravixlayer": "^0.1.57"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}
