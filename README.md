@@ -21,6 +21,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [parallel-agent-execution](parallel-agent-execution/) | Prepare one runtime, fork it into identical workers, execute batch work in parallel — with a measured 1-to-8-worker scaling curve and zero machines left behind | ~5 |
 | [pause-resume-agents](pause-resume-agents/) | Pause a running machine mid-computation and resume it memory-intact — proven with an unbroken in-memory sequence and a frozen guest clock | ~5 |
 | [instant-dev-environments](instant-dev-environments/) | Boot a dev environment once, capture it warm, restore in milliseconds — measured cold-vs-warm comparison with a 32.5x median speedup | ~10 |
+| [ui-testing-ci](ui-testing-ci/) | Real-browser end-to-end tests inside ephemeral runtimes — a verified red-then-green check run with screenshot evidence | ~5 |
 
 Each guide directory contains its README (the guide proper), the runnable
 implementation, tests, and a CREDITS file. TypeScript is the primary
