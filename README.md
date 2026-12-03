@@ -19,6 +19,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [ephemeral-ci](ephemeral-ci/) | CI that runs every pull request's tests inside a fresh microVM that is destroyed afterwards — untrusted PR code never touches your runner | ~5 |
 | [download-then-process](download-then-process/) | An agent that downloads files from a web portal and processes them in the same machine — zero file transfer, one platform | ~5 |
 | [parallel-agent-execution](parallel-agent-execution/) | Prepare one runtime, fork it into identical workers, execute batch work in parallel — with a measured 1-to-8-worker scaling curve and zero machines left behind | ~5 |
+| [pause-resume-agents](pause-resume-agents/) | Pause a running machine mid-computation and resume it memory-intact — proven with an unbroken in-memory sequence and a frozen guest clock | ~5 |
 
 Each guide directory contains its README (the guide proper), the runnable
 implementation, tests, and a CREDITS file. TypeScript is the primary
