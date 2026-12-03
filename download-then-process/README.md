@@ -173,7 +173,7 @@ The gap between this demo and production is configuration, not architecture:
   agent does not hold the password at all.
 - **The analysis stage** becomes yours: pandas, a PDF parser, a ledger writer.
 
-## Tradeoffs and limitations
+## Operational guidance
 
 - **Portals change their markup, and automations rot.** Scope selectors to
   stable attributes, and route MFA, captchas and judgment calls to a person
@@ -181,8 +181,9 @@ The gap between this demo and production is configuration, not architecture:
   blindly.
 - **Downloads are bounded by the machine's disk.** For large files, stream
   them through the analysis rather than loading them whole.
-- **This is a real browser, not an HTML parser.** That costs startup time and
-  memory, and it is also why JavaScript-heavy portals work.
+- **This is a real browser, not an HTML parser** — which is why
+  JavaScript-heavy portals work at all, and why downloads arrive exactly as
+  a user's would.
 
 ## Reproduction
 

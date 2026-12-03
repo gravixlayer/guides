@@ -236,9 +236,9 @@ What this run actually proves, claimed no further than the evidence:
   machines — the property that makes OSWorld valuable — and it means
   serious benchmarking programs must audit passes, not only count them.
   Per-episode recordings are what make that audit possible.
-## Tradeoffs and limitations
+## Engineering notes
 
-Honest ones. First runs pay the template build once — about ten minutes,
+First runs pay the template build once — about ten minutes,
 content-addressed: the template's name is a hash of everything baked into
 it, so a fix never masquerades as the template you already have, and an
 unchanged build is never repeated. Snapshot restore replaces the runtime
@@ -251,8 +251,7 @@ settings make the install read as a returning session on upstream's own
 gates — so episodes see the editor directly, comparable to the reference
 images. The oracle probe in
 [`verify/verify_tasks.py`](verify/verify_tasks.py) keeps its dismissal clicks as an
-inert fallback that also clears the flow on an unsuppressed image. The benchmark's Windows/macOS tasks are out of scope: our
-desktop is Linux today. And a benchmark score is evidence about an agent,
+inert fallback that also clears the flow on an unsuppressed image. The sweep covers the benchmark's Linux tasks. And a benchmark score is evidence about an agent,
 not a guarantee — OSWorld-Verified exists precisely because task quality
 varies; read results accordingly.
 

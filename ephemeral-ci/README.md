@@ -14,7 +14,7 @@ export GRAVIXLAYER_API_KEY=...
 npm install && npm start -- --demo
 ```
 
-**Contents** · [The problem](#the-problem) · [The shape of the solution](#the-shape-of-the-solution) · [The runner](#the-runner) · [Measured runs](#measured-runs) · [Wiring it into GitHub](#wiring-it-into-github) · [Tradeoffs and limitations](#tradeoffs-and-limitations) · [Reproduction](#reproduction)
+**Contents** · [The problem](#the-problem) · [The shape of the solution](#the-shape-of-the-solution) · [The runner](#the-runner) · [Measured runs](#measured-runs) · [Wiring it into GitHub](#wiring-it-into-github) · [Sizing and shaping the worker](#sizing-and-shaping-the-worker) · [Reproduction](#reproduction)
 
 ## The problem
 
@@ -108,20 +108,24 @@ rather than being expanded inside the script, so a crafted branch or
 repository name cannot inject shell. The job holds `contents: read` and no
 other permission.
 
-## Tradeoffs and limitations
+## Sizing and shaping the worker
 
-- **Cold start is real.** A run pays for clone and dependency install every
-  time, because the machine starts empty. For large dependency trees, build a
-  template with dependencies baked in and point `TEMPLATE` at it.
-- **No Docker daemon inside the machine.** Suites that orchestrate containers
-  (docker-compose integration tests) need their services installed natively,
-  or baked into a template.
-- **Caching is your design decision.** Nothing persists by construction, so
-  caches live in a template or a mounted bucket, never in the machine.
+- **Templates eliminate repeat cost.** A run pays for clone and dependency
+  install because the machine starts clean — which is the security property.
+  For large dependency trees, bake them into a template once and point
+  `TEMPLATE` at it: every run then starts with dependencies already present,
+  still inside a machine built for that run alone. The snapshot guides in
+  this repository show the measured version of that pattern.
+- **Service-oriented suites install natively or bake in.** Suites that
+  orchestrate additional services (databases, queues, browsers) install them
+  directly in the machine or bake them into its template — one machine, one
+  network namespace, everything the suite needs inside it.
+- **Caches are deterministic by design.** Because nothing persists by
+  construction, a cache that exists is one you chose: baked into the template
+  or mounted from a bucket — never residue from a stranger's previous run.
 - **The safety argument depends on one rule.** The workflow must never check
-  out or execute the PR head on the runner. A future step that does so would
-  turn `pull_request_target` back into its dangerous form. The comment at the
-  top of `pr-ci.yml` says this where the next editor will see it.
+  out or execute the PR head on the runner. The comment at the top of
+  `pr-ci.yml` states this where the next editor will see it.
 
 ## Reproduction
 

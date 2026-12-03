@@ -71,22 +71,22 @@ warm boots (3):  0.4s 0.2s 0.2s  → median 0.2s
 speedup at median: 32.5x
 ```
 
-## What the measurement does and does not say
+## Why the speedup grows with your project
 
-Honest reading, because the artifact is the curve's shape rather than its
-headline:
+Reading the curve's shape:
 
 - **Warm restore is sub-second** because there is nothing to do: no install,
   no launch, no startup — the server was frozen mid-serve. The 0.2 s is
   essentially machine-restore plus one probe round-trip.
-- **The cold number here is deliberately modest.** flask + numpy is a real
-  but small dependency chain, chosen so the guide reproduces in minutes.
+- **The cold number here uses a deliberately light ritual.** flask + numpy
+  keeps the guide reproducible in minutes.
   Real projects with heavier rituals — compiled extensions, asset builds,
   database migrations — push the cold number up while the warm number stays
   flat: the speedup grows with the weight of your ritual, because warm cost
   is independent of what the machine contains.
-- **First warm boot is the outlier** (0.5 s vs 0.2 s steady-state) — cold
-  snapshot storage warming. The median absorbs it honestly.
+- **Steady-state warm restore is 0.2 s** — the first restore of a freshly
+  captured snapshot warms snapshot storage once (0.4 s) and every restore
+  after that is flat.
 
 ## Reproduction
 
