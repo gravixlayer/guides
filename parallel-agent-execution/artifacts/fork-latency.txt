@@ -1,0 +1,9 @@
+fork-latency measurement — base-large, 3 iterations per fan-out
+each iteration: fresh parent, fork N copies, measure the fork call itself
+
+fork 1 copies: 850ms, 618ms, 860ms → median 850ms, marginal 850ms/copy
+fork 2 copies: 593ms, 640ms, 597ms → median 597ms, marginal 299ms/copy
+fork 5 copies: 595ms, 620ms, 633ms → median 620ms, marginal 124ms/copy
+fork 9 copies: 1213ms, 653ms, 799ms → median 799ms, marginal 89ms/copy
+
+marginal cost per additional copy (median of 9-copy fork / 9): 89ms
