@@ -8,7 +8,8 @@ on a machine you own, and there is nothing to clean up because nothing is left.
 *Gravix Layer engineering · December 2026 · Repository: [`ephemeral-ci/`](https://github.com/gravixlayer/guides/tree/main/ephemeral-ci)*
 
 ```bash
-git clone https://github.com/gravixlayer/guides.git && cd guides/ephemeral-ci/typescript
+git clone --depth 1 --filter=blob:none --sparse https://github.com/gravixlayer/guides.git
+cd guides && git sparse-checkout set ephemeral-ci && cd ephemeral-ci/typescript
 export GRAVIXLAYER_API_KEY=...
 npm install && npm start -- --demo
 ```

@@ -8,7 +8,8 @@ crossing a network you manage. What you hold at the end is the dataset.
 *Gravix Layer engineering · December 2026 · Repository: [`download-then-process/`](https://github.com/gravixlayer/guides/tree/main/download-then-process)*
 
 ```bash
-git clone https://github.com/gravixlayer/guides.git && cd guides/download-then-process/typescript
+git clone --depth 1 --filter=blob:none --sparse https://github.com/gravixlayer/guides.git
+cd guides && git sparse-checkout set download-then-process && cd download-then-process/typescript
 export GRAVIXLAYER_API_KEY=...
 npm install && npm start
 ```

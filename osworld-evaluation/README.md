@@ -259,8 +259,8 @@ varies; read results accordingly.
 ## Reproduction and citation
 
 ```bash
-git clone https://github.com/gravixlayer/guides.git
-cd guides/osworld-evaluation/typescript
+git clone --depth 1 --filter=blob:none --sparse https://github.com/gravixlayer/guides.git
+cd guides && git sparse-checkout set osworld-evaluation && cd osworld-evaluation/typescript
 export GRAVIXLAYER_API_KEY=...
 npm install && npm start -- --domain chrome
 ```
