@@ -1,6 +1,6 @@
 """Gravix implementation of OSWorld's ``VMManager``.
 
-Gravix — like AWS/Azure/GCP/Daytona/E2B — is a cloud-style allocator:
+Gravix — like the public-cloud allocators this interface also supports — is a cloud-style allocator:
 runtimes are created on demand and torn down at the end of an episode, so the
 registry methods (``add_vm``/``delete_vm``/``occupy_vm``/…) are no-ops. The
 only meaningful work is in ``get_vm_path``, which creates a runtime from the

@@ -55,6 +55,9 @@ function fakeSandbox(log: string[]): RuntimeLike {
 test("run: verify mode proves the two-way contract and cleans up", async () => {
   const log: string[] = [];
   const browser = fakeBrowser({});
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => ({ status: 200, arrayBuffer: async () => new ArrayBuffer(0) })) as never;
+  try {
   // fill throws in human mode — but the first fill for #code in verify mode
   // happens in agent mode after handback; the title flip simulates completion
   const client: ClientLike = { create: async () => fakeSandbox(log), browser };
@@ -64,6 +67,9 @@ test("run: verify mode proves the two-way contract and cleans up", async () => {
   assert.ok(browser.modes.includes("human") && browser.modes.includes("agent"), "both transitions happened");
   assert.ok(browser.modes.indexOf("human") < browser.modes.indexOf("agent"), "human before handback");
   assert.ok(log.includes("kill"));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
 
 test("driveToMfaWall fills both fields before submit", async () => {
@@ -72,7 +78,27 @@ test("driveToMfaWall fills both fields before submit", async () => {
     async navigate() { order.push("nav"); },
     async fill(_r: string, _b: string, t: object) { order.push(`fill:${(t as { value: string }).value}`); },
     async click() { order.push("click"); },
+    async evaluate() { return { result: "Verification required" }; },
   };
   await driveToMfaWall(browser as never, "rt", "br");
   assert.deepEqual(order, ["nav", "fill:#user", "fill:#password", "click"]);
+});
+
+test("run: interactive mode waits for the human then completes", async () => {
+  const log: string[] = [];
+  const browser = fakeBrowser({});
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => ({ status: 200, arrayBuffer: async () => new ArrayBuffer(0) })) as never;
+  try {
+    const client: ClientLike = { create: async () => fakeSandbox(log), browser };
+    // the fake flips its title to "Account" once control leaves shared mode —
+    // exactly what the interactive wait loop watches for after the human acts
+    const proof = await run(client, true);
+    assert.equal(proof.viewLinkLive, true);
+    assert.equal(proof.agentBlockedDuringHumanMode, true);
+    assert.equal(proof.flowCompleted, true);
+    assert.ok(log.includes("kill"));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

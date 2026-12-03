@@ -20,7 +20,7 @@ provider
 ``path_to_vm`` holds the runtime UUID for the duration of an episode; on
 ``revert_to_snapshot`` a new UUID is returned and DesktopEnv reroutes to it.
 
-The returned address follows the Docker/Daytona convention so the standard
+The returned address follows the local-provider convention so the standard
 controllers keep using ``http://127.0.0.1:<port>``.
 """
 from __future__ import annotations

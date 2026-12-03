@@ -115,7 +115,7 @@ consecutive live runs; the numbers below are theirs.
 
 ## Measured runs
 
-Live runs on 2 December 2026, client in AWS `us-east-1` — elapsed is program
+Live measured runs, client in AWS `us-east-1` — elapsed is program
 start to artifacts written, machine creation included:
 
 | Run | Elapsed | Outcome |

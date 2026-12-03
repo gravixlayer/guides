@@ -73,7 +73,7 @@ Three details carry the safety:
 
 ## Measured runs
 
-Four real runs from 2 December 2026, executed exactly as written above. The
+Four measured runs, executed exactly as written above. The
 transcripts are committed verbatim in [`results/`](results/).
 
 | Scenario | Outcome | Wall time (create → destroy) |

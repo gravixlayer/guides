@@ -136,9 +136,16 @@ export async function runSuite(browser: BrowserLike, runtimeId: string, browserI
     record("fill #card with a test number", true);
     await browser.click(runtimeId, browserId, { by: "css", value: "#place-order" }, {});
     record("click #place-order", true);
-    await sleep(800);
-    const raw = await browser.evaluate(runtimeId, browserId, "document.getElementById('result').textContent", { awaitPromise: true });
-    const text = evalText(raw);
+    // synchronize on the outcome, never the clock: the click's fetch resolves
+    // when it resolves — poll the result element with a bounded budget
+    let text = "";
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      const raw = await browser.evaluate(runtimeId, browserId, "document.getElementById('result').textContent", { awaitPromise: true });
+      text = evalText(raw);
+      if (text.length > 0) break;
+      await sleep(200);
+    }
     const rejected = text.includes("Rejected");
     record("assert the order is rejected", rejected, `result text: ${text.slice(0, 80)}`);
     const shot = await browser.screenshot(runtimeId, browserId, { format: "png" });

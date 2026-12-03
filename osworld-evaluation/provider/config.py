@@ -12,7 +12,7 @@ Required:
                                 GRAVIX_ALLOW_DEFAULT_TEMPLATE=1.
   GRAVIX_OSWORLD_SNAPSHOT       Optional saved snapshot used as the restore
                                 base when DesktopEnv reverts to `init_state`
-                                (like DAYTONA_OSWORLD_SNAPSHOT). A snapshot built
+                                (the same role other cloud providers' snapshot variables play). A snapshot built
                                 by build_template.py wins over the template.
 
 Optional (routing, self-hosted deployments):

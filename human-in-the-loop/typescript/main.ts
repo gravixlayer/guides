@@ -104,7 +104,14 @@ export async function driveToMfaWall(browser: BrowserLike, runtimeId: string, br
   await browser.fill(runtimeId, browserId, { by: "css", value: "#user" }, { text: "operator" });
   await browser.fill(runtimeId, browserId, { by: "css", value: "#password" }, { text: "hunter2" });
   await browser.click(runtimeId, browserId, { by: "css", value: "#signin" }, {});
-  await sleep(600);
+  // synchronize on the outcome: the MFA wall is a navigation — poll the title
+  const deadline = Date.now() + 10000;
+  for (;;) {
+    const t = evalText(await browser.evaluate(runtimeId, browserId, "document.getElementById('title').textContent", { awaitPromise: true }));
+    if (t.includes("Verification")) return;
+    if (Date.now() > deadline) throw new Error("MFA wall never arrived");
+    await sleep(200);
+  }
 }
 
 export async function run(client: ClientLike, interactive: boolean): Promise<HandoffProof> {
@@ -179,7 +186,7 @@ export async function run(client: ClientLike, interactive: boolean): Promise<Han
       try {
         await client.browser.fill(sandbox.runtimeId, browserId, { by: "css", value: "#code" }, { text: "482916" });
         await client.browser.click(sandbox.runtimeId, browserId, { by: "css", value: "#verify" }, {});
-        await sleep(600);
+        // poll for the outcome below — the final title read is the synchronization point
       } catch {
         agentResumed = false;
       }

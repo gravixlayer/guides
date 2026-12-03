@@ -125,7 +125,7 @@ A benchmark harness you cannot trust is worse than none, so this guide ships
 its own proof. `npm start -- --verify` runs no model at all: it checks the
 infrastructure end to end through the benchmark's own environment and
 evaluator, using three scripted probes against real benchmark tasks. The
-committed output of the run of 2 December 2026 is in
+committed output of the measured run is in
 [`results/verify/`](results/verify/) — every number below is read from it,
 not written by hand.
 

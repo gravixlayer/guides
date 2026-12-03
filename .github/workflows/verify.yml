@@ -21,6 +21,11 @@ jobs:
           - { guide: osworld-evaluation, lang: typescript, args: "--verify" }
           - { guide: ephemeral-ci, lang: typescript, args: "--ci" }
           - { guide: download-then-process, lang: typescript, args: "" }
+          - { guide: parallel-agent-execution, lang: typescript, args: "" }
+          - { guide: pause-resume-agents, lang: typescript, args: "" }
+          - { guide: instant-dev-environments, lang: typescript, args: "" }
+          - { guide: ui-testing-ci, lang: typescript, args: "" }
+          - { guide: human-in-the-loop, lang: typescript, args: "" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,12 +34,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Unit tests (coverage-gated floor)
+        run: |
+          cd ${{ matrix.guide }}/${{ matrix.lang }}
+          npm install
+          npm test
       - name: Run guide end-to-end (one-key contract)
         env:
           GRAVIXLAYER_API_KEY: ${{ secrets.GRAVIXLAYER_API_KEY }}
         run: |
           cd ${{ matrix.guide }}/${{ matrix.lang }}
-          npm install
           npx tsx main.ts ${{ matrix.args }} 2>&1 | tee run.log
       - name: Publish results artifact
         if: always()
@@ -44,3 +53,4 @@ jobs:
           path: |
             ${{ matrix.guide }}/${{ matrix.lang }}/run.log
             ${{ matrix.guide }}/results/
+            ${{ matrix.guide }}/${{ matrix.lang }}/artifacts/
