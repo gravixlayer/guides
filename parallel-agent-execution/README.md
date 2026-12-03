@@ -71,9 +71,9 @@ fan-out. Full transcript in [`artifacts/scaling-sweep.txt`](artifacts/scaling-sw
 workers | wall-clock | speedup | shards | lines
 --------|-----------|---------|--------|------
 1       | 17.1s     | 1.00x   | 10 | 4000
-2       | 10.0s     | 1.71x   | 10 | 4000
-5       | 5.0s      | 3.39x   | 10 | 4000
-10      | 4.4s      | 3.92x   | 10 | 4000
+2       | 9.6s      | 1.79x   | 10 | 4000
+5       | 4.5s      | 3.82x   | 10 | 4000
+10      | 2.8s      | 6.05x   | 10 | 4000
 ```
 
 Immediately after the sweep: **zero residual runtimes** on the account —

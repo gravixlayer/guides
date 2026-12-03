@@ -5,15 +5,15 @@
 fan-out 1: prepare once, fork 0, process 10 shards…
 fan-out 1: 10 shards, 4000 lines in 17.1s
 fan-out 2: prepare once, fork 1, process 10 shards…
-fan-out 2: 10 shards, 4000 lines in 10.0s
+fan-out 2: 10 shards, 4000 lines in 9.6s
 fan-out 5: prepare once, fork 4, process 10 shards…
-fan-out 5: 10 shards, 4000 lines in 5.0s
+fan-out 5: 10 shards, 4000 lines in 4.5s
 fan-out 10: prepare once, fork 9, process 10 shards…
-fan-out 10: 10 shards, 4000 lines in 4.4s
+fan-out 10: 10 shards, 4000 lines in 2.8s
 
 workers | wall-clock | speedup | shards | lines
 --------|-----------|---------|--------|------
 1       | 17.1s     | 1.00x   | 10 | 4000
-2       | 10.0s     | 1.71x   | 10 | 4000
-5       | 5.0s      | 3.39x   | 10 | 4000
-10      | 4.4s      | 3.92x   | 10 | 4000
+2       | 9.6s      | 1.79x   | 10 | 4000
+5       | 4.5s      | 3.82x   | 10 | 4000
+10      | 2.8s      | 6.05x   | 10 | 4000

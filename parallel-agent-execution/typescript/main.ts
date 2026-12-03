@@ -12,7 +12,7 @@
  */
 import { GravixLayer } from "gravixlayer";
 
-const TEMPLATE = "base-small";
+const TEMPLATE = process.env.GUIDE_TEMPLATE ?? "base-small";
 const WORKDIR = "/workspace/job";
 
 export interface Args {
@@ -99,8 +99,7 @@ async function runConfiguration(client: ClientLike, files: Record<string, string
   const children: RuntimeLike[] = [];
   const started = Date.now();
   try {
-    for (const [name, content] of Object.entries({ "process.py": PROCESSOR, ...files }))
-      await parent.file.write(`${WORKDIR}/${name}`, content);
+    await Promise.all(Object.entries({ "process.py": PROCESSOR, ...files }).map(([name, content]) => parent.file.write(`${WORKDIR}/${name}`, content)));
 
     let pool: RuntimeLike[];
     if (workers === 1) {
@@ -112,7 +111,7 @@ async function runConfiguration(client: ClientLike, files: Record<string, string
       const infos = response.children.filter((c): c is { runtimeId: string } => typeof (c as { runtimeId?: string }).runtimeId === "string");
       const failures = response.children.length - infos.length;
       if (failures) throw new Error(`${failures} of ${workers - 1} forks failed: ${JSON.stringify(response.children)}`);
-      for (const info of infos) children.push(await client.connect(info.runtimeId));
+      children.push(...(await Promise.all(infos.map((info) => client.connect(info.runtimeId)))));
       pool = [parent, ...children];
     }
 
