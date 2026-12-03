@@ -22,6 +22,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [pause-resume-agents](pause-resume-agents/) | Pause a running machine mid-computation and resume it memory-intact — proven with an unbroken in-memory sequence and a frozen guest clock | ~5 |
 | [instant-dev-environments](instant-dev-environments/) | Boot a dev environment once, capture it warm, restore in milliseconds — measured cold-vs-warm comparison with a 32.5x median speedup | ~10 |
 | [ui-testing-ci](ui-testing-ci/) | Real-browser end-to-end tests inside ephemeral runtimes — a verified red-then-green check run with screenshot evidence | ~5 |
+| [human-in-the-loop](human-in-the-loop/) | Browser automation that hands control to a human for MFA/approvals through a live view — platform-enforced exclusion verified in both directions | ~5 |
 
 Each guide directory contains its README (the guide proper), the runnable
 implementation, tests, and a CREDITS file. TypeScript is the primary

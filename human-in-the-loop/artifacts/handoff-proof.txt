@@ -1,0 +1,15 @@
+agent: driving the sign-in flow to the MFA wall…
+agent: MFA wall reached — judgment required, handing control to the human
+live view minted: https://39949-b9766e9b-dc1b-4948-bf47-cece89d3b0ba.service.g…
+live view reachable: true
+control mode: human — agent input now rejected by the platform
+  (action rejected with: The runtime is not in a state that allows this operation.)
+agent action during human mode: rejected — enforcement holds
+control mode: agent — control returned
+post-handback drive: accepted — flow completed: true
+
+live view serves a human-openable link: true
+human mode hard-rejects agent input: true
+handback restores agent control: true
+flow completes through the MFA wall: true
+verdict: HANDOFF PROOF HOLDS
