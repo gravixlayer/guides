@@ -43,14 +43,14 @@ function fakeClient(execLog: string[], forkBehavior?: "fail"): ClientLike {
 
 test("parseArgs defaults", () => {
   const a = parseArgs([]);
-  assert.equal(a.shards, 8);
-  assert.deepEqual(a.fanout, [1, 2, 4, 8]);
+  assert.equal(a.shards, 10);
+  assert.deepEqual(a.fanout, [1, 2, 5, 10]);
   assert.equal(a.rounds, 50000);
 });
 
 test("parseArgs rejects invalid fanout", () => {
   assert.throws(() => parseArgs(["--fanout", "0"]), /invalid --fanout/);
-  assert.throws(() => parseArgs(["--fanout", "101"]), /invalid --fanout/);
+  assert.throws(() => parseArgs(["--fanout", "11"]), /invalid --fanout/);
 });
 
 test("partition is balanced, deterministic, lossless", () => {

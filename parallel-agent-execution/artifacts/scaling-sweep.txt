@@ -2,18 +2,18 @@
 > parallel-agent-execution@1.0.0 start
 > tsx main.ts --rounds 2000000
 
-fan-out 1: prepare once, fork 0, process 8 shards…
-fan-out 1: 8 shards, 3200 lines in 13.4s
-fan-out 2: prepare once, fork 1, process 8 shards…
-fan-out 2: 8 shards, 3200 lines in 8.4s
-fan-out 4: prepare once, fork 3, process 8 shards…
-fan-out 4: 8 shards, 3200 lines in 4.9s
-fan-out 8: prepare once, fork 7, process 8 shards…
-fan-out 8: 8 shards, 3200 lines in 3.6s
+fan-out 1: prepare once, fork 0, process 10 shards…
+fan-out 1: 10 shards, 4000 lines in 17.1s
+fan-out 2: prepare once, fork 1, process 10 shards…
+fan-out 2: 10 shards, 4000 lines in 10.0s
+fan-out 5: prepare once, fork 4, process 10 shards…
+fan-out 5: 10 shards, 4000 lines in 5.0s
+fan-out 10: prepare once, fork 9, process 10 shards…
+fan-out 10: 10 shards, 4000 lines in 4.4s
 
 workers | wall-clock | speedup | shards | lines
 --------|-----------|---------|--------|------
-1       | 13.4s     | 1.00x   | 8 | 3200
-2       | 8.4s      | 1.59x   | 8 | 3200
-4       | 4.9s      | 2.72x   | 8 | 3200
-8       | 3.6s      | 3.68x   | 8 | 3200
+1       | 17.1s     | 1.00x   | 10 | 4000
+2       | 10.0s     | 1.71x   | 10 | 4000
+5       | 5.0s      | 3.39x   | 10 | 4000
+10      | 4.4s      | 3.92x   | 10 | 4000

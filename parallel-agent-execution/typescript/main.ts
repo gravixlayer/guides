@@ -33,12 +33,12 @@ export function parseArgs(argv: string[]): Args {
     if (!Number.isFinite(n) || n < 1) throw new Error(`invalid ${k}`);
     return n;
   };
-  const fanout = (get("--fanout") ?? "1,2,4,8").split(",").map((s) => {
+  const fanout = (get("--fanout") ?? "1,2,5,10").split(",").map((s) => {
     const n = Number.parseInt(s.trim(), 10);
-    if (!Number.isFinite(n) || n < 1 || n > 100) throw new Error(`invalid --fanout entry: ${s}`);
+    if (!Number.isFinite(n) || n < 1 || n > 10) throw new Error(`invalid --fanout entry: ${s} — this guide caps fan-out at 10`);
     return n;
   });
-  return { shards: int("--shards", 8), fanout, rounds: int("--rounds", 50000) };
+  return { shards: int("--shards", 10), fanout, rounds: int("--rounds", 50000) };
 }
 
 /** Deterministic per-document CPU work, identical across workers and runs. */

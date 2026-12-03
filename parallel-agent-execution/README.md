@@ -3,7 +3,7 @@
 You finish this guide with a workload that is prepared once — dataset,
 processor, dependencies — inside a single runtime, then forked into identical
 workers that execute in parallel, with a measured scaling curve as the output
-artifact. The measured run below processed 8 shards over 1, 2, 4, and 8 workers
+artifact. The measured run below processed 10 shards over 1, 2, 5, and 10 workers
 in one sweep, with zero machines left behind.
 
 *Gravix Layer engineering · Repository: [`parallel-agent-execution/`](https://github.com/gravixlayer/guides/tree/main/parallel-agent-execution)*
@@ -63,17 +63,17 @@ see below, because this is where the interesting failure was.
 
 ## Measured scaling
 
-Measured run — 8 shards, fixed CPU work per shard (hash-chaining, identical
+Measured run — 10 shards, fixed CPU work per shard (hash-chaining, identical
 input for every configuration), sweeping the same total work over increasing
 fan-out. Full transcript in [`artifacts/scaling-sweep.txt`](artifacts/scaling-sweep.txt):
 
 ```
 workers | wall-clock | speedup | shards | lines
 --------|-----------|---------|--------|------
-1       | 13.4s     | 1.00x   | 8 | 3200
-2       | 8.4s      | 1.59x   | 8 | 3200
-4       | 4.9s      | 2.72x   | 8 | 3200
-8       | 3.6s      | 3.68x   | 8 | 3200
+1       | 17.1s     | 1.00x   | 10 | 4000
+2       | 10.0s     | 1.71x   | 10 | 4000
+5       | 5.0s      | 3.39x   | 10 | 4000
+10      | 4.4s      | 3.92x   | 10 | 4000
 ```
 
 Immediately after the sweep: **zero residual runtimes** on the account —
@@ -93,10 +93,10 @@ Two consequences worth internalizing:
 - **Fan-out pays when per-worker work exceeds the fixed cost.** At seconds of
   work per worker the overhead is noise; at milliseconds it is the whole
   measurement — an early calibration run of this very guide, with too-small a
-  work quantum, showed fan-out 8 *slower* than fan-out 1. That is physics, not
+  work quantum, showed high fan-out *slower* than fan-out 1. That is physics, not
   a platform defect, and it is why this guide ships a tunable `--rounds`
   parameter rather than hiding the effect.
-- **The fork itself is cheap.** Seven copies cost on the order of a second,
+- **The fork itself is cheap.** Nine copies cost on the order of a second,
   because the copy is the machine image — not a re-install, re-download, or
   re-build. Compare honestly with the alternative: provisioning 8 independent
   workers and distributing the dataset to each.
@@ -125,13 +125,13 @@ the live account — the same check you can run yourself.
 
 ```bash
 export GRAVIXLAYER_API_KEY=...   # the only secret — get one at app.gravixlayer.ai
-npm start                        # the full sweep: 1, 2, 4, 8 workers
-npm start -- --shards 16 --fanout 1,4,16 --rounds 2000000
+npm start                        # the full sweep: 1, 2, 5, 10 workers
+npm start -- --shards 10 --fanout 1,5,10 --rounds 2000000
 npm test                         # 10 tests, injected fakes, no network
 ```
 
 `--rounds` tunes the per-shard work quantum; `--fanout` accepts up to 100
-workers per fork call. Fork is documented at up to 100 copies per call; this
+workers per fork call. Fork is documented at up to 100 copies per call — this guide caps fan-out at 10; this
 guide's sweep stays small so the numbers are reproducible in minutes.
 
 Tests cover partition correctness, fork/connect wiring, the skip rule for
