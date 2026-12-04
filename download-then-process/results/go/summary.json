@@ -1,0 +1,14 @@
+{
+  "by_status": {
+    "overdue": 45,
+    "paid": 42,
+    "pending": 33
+  },
+  "by_vendor": {
+    "acme-supplies": 96680.17,
+    "globex": 92407.95,
+    "northwind": 87745.54
+  },
+  "invoices": 120,
+  "total_amount": 276833.66
+}

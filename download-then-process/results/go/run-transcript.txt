@@ -1,0 +1,22 @@
+runtime 986e95a5-e6e3-4040-98e3-d5953472146e: created (browser-small)
+portal: serving on http://127.0.0.1:8080
+browser: signed in, reports page reached
+download: report-1.csv → /workspace/.gx-browser/b1/downloads/3aa05f00-a7b2-4715-829b-6146d241b147 (1429 bytes)
+download: report-2.csv → /workspace/.gx-browser/b1/downloads/7c3f279d-8690-4d79-b669-5722c133ce54 (1401 bytes)
+download: report-3.csv → /workspace/.gx-browser/b1/downloads/53cac63b-8122-4da4-bb95-e95e7e0005cf (1461 bytes)
+elapsed: 7.0s total
+runtime 986e95a5-e6e3-4040-98e3-d5953472146e: destroyed
+{
+  "by_status": {
+    "overdue": 45,
+    "paid": 42,
+    "pending": 33
+  },
+  "by_vendor": {
+    "acme-supplies": 96680.17,
+    "globex": 92407.95,
+    "northwind": 87745.54
+  },
+  "invoices": 120,
+  "total_amount": 276833.66
+}

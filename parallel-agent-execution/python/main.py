@@ -172,9 +172,20 @@ def main():
     from gravixlayer import GravixLayer
 
     gx = GravixLayer()
+
+    def fork_bound(rid, count):
+        # SDK gap workaround: fork children arrive without a bound client —
+        # create() binds rt._client explicitly, the fork path does not. Bind
+        # them here or every child operation raises "Client not initialized".
+        resp = gx.runtime.fork(rid, count=count)
+        for child in resp.children:
+            if hasattr(child, "runtime_id") and getattr(child, "_client", None) is None:
+                child._client = gx.runtime.client
+        return resp
+
     client = {
         "create": lambda: gx.runtime.create(template=TEMPLATE),
-        "fork": lambda rid, count: gx.runtime.fork(rid, count=count),
+        "fork": fork_bound,
     }
     rows = run(client, a)
     print("\n" + render_table(rows))

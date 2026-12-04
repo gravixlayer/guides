@@ -1,0 +1,23 @@
+runtime de6c3290-8fde-4e29-ad25-96a9e0ef5c8b: created (browser-small)
+portal: serving on http://127.0.0.1:8080
+browser: signed in, reports page reached
+download: report-1.csv → /workspace/.gx-browser/b1/downloads/6dbf9ba0-1e94-49c3-9cbf-26f4b5abd181 (1429 bytes)
+download: report-2.csv → /workspace/.gx-browser/b1/downloads/350396e9-56b7-4cb9-9b03-93903af88d13 (1401 bytes)
+download: report-3.csv → /workspace/.gx-browser/b1/downloads/d2fdf94b-88ba-458b-ad08-3aaffcbb0976 (1461 bytes)
+elapsed: 7.3s total — stage marks: {"create": 0.2, "portal": 1.5, "signin": 6.4, "downloads": 6.9, "artifacts": 7.3}
+runtime de6c3290-8fde-4e29-ad25-96a9e0ef5c8b: destroyed
+{
+  "by_status": {
+    "overdue": 45,
+    "paid": 42,
+    "pending": 33
+  },
+  "by_vendor": {
+    "acme-supplies": 96680.17,
+    "globex": 92407.95,
+    "northwind": 87745.54
+  },
+  "invoices": 120,
+  "total_amount": 276833.66
+}
+artifacts: results/summary.json, results/report-1.csv, results/report-2.csv, results/report-3.csv
