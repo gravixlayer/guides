@@ -43,20 +43,20 @@ def rollout(seed):
     return {"seed": seed, "trajectory": traj, "final": list(pos), "steps": len(traj) - 1}
 
 episode = int(sys.argv[1])
-json.dump(rollout(episode * 137 + 42), open(f"/rollout/traj-{episode}.json", "w"))
+json.dump(rollout(episode * 137 + 42), open(f"/workspace/rollout/traj-{episode}.json", "w"))
 print(f"episode {episode}: rolled out")
 '''
 
 GRADER = '''import json, sys, glob
 GOAL = [4, 4]
 out = []
-for path in sorted(glob.glob("/grading/traj-*.json")):
+for path in sorted(glob.glob("/workspace/grading/traj-*.json")):
     data = json.load(open(path))
     reached = data["final"] == GOAL
     dist = abs(data["final"][0] - GOAL[0]) + abs(data["final"][1] - GOAL[1])
     reward = (1.0 if reached else -0.1 * dist) - 0.01 * data["steps"]
     out.append({"seed": data["seed"], "reward": round(reward, 3), "reached": reached, "steps": data["steps"]})
-json.dump(out, open("/grading/rewards.json", "w"))
+json.dump(out, open("/workspace/grading/rewards.json", "w"))
 print(json.dumps({"graded": len(out), "mean_reward": round(sum(r["reward"] for r in out) / len(out), 4) if out else 0}))
 '''
 
@@ -71,25 +71,25 @@ def parse_args(argv):
 
 
 def rollout_episode(env, episode):
-    env.run_command("sh", args=["-c", "mkdir -p /rollout"], timeout=15)
-    env.file.write("/rollout/env.py", ENVIRONMENT)
-    r = env.run_command("python3", args=["/rollout/env.py", str(episode)], timeout=60)
+    env.run_command("sh", args=["-c", "mkdir -p /workspace/rollout"], timeout=15)
+    env.file.write("/workspace/rollout/env.py", ENVIRONMENT)
+    r = env.run_command("python3", args=["/workspace/rollout/env.py", str(episode)], timeout=60)
     if not r.success:
         raise RuntimeError(f"rollout {episode} failed: {r.stderr[-300:]}")
-    traj = env.run_command("sh", args=["-c", f"cat /rollout/traj-{episode}.json"], timeout=15)
+    traj = env.run_command("sh", args=["-c", f"cat /workspace/rollout/traj-{episode}.json"], timeout=15)
     return json.loads(traj.stdout)
 
 
 def grade_in_isolation(grader, trajectories):
-    grader.run_command("sh", args=["-c", "mkdir -p /grading"], timeout=15)
-    grader.file.write("/grading/grader.py", GRADER)
+    grader.run_command("sh", args=["-c", "mkdir -p /workspace/grading"], timeout=15)
+    grader.file.write("/workspace/grading/grader.py", GRADER)
     for t in trajectories:
         episode = round((t["seed"] - 42) / 137)
-        grader.file.write(f"/grading/traj-{episode}.json", json.dumps(t))
-    g = grader.run_command("python3", args=["/grading/grader.py"], timeout=60)
+        grader.file.write(f"/workspace/grading/traj-{episode}.json", json.dumps(t))
+    g = grader.run_command("python3", args=["/workspace/grading/grader.py"], timeout=60)
     if not g.success:
         raise RuntimeError(f"grading failed: {g.stderr[-300:]}")
-    out = grader.run_command("sh", args=["-c", "cat /grading/rewards.json"], timeout=15)
+    out = grader.run_command("sh", args=["-c", "cat /workspace/grading/rewards.json"], timeout=15)
     return json.loads(out.stdout)
 
 

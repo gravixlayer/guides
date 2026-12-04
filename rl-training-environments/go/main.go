@@ -38,20 +38,20 @@ def rollout(seed):
     return {"seed": seed, "trajectory": traj, "final": list(pos), "steps": len(traj) - 1}
 
 episode = int(sys.argv[1])
-json.dump(rollout(episode * 137 + 42), open(f"/rollout/traj-{episode}.json", "w"))
+json.dump(rollout(episode * 137 + 42), open(f"/workspace/rollout/traj-{episode}.json", "w"))
 print(f"episode {episode}: rolled out")
 `
 
 const graderScript = `import json, sys, glob
 GOAL = [4, 4]
 out = []
-for path in sorted(glob.glob("/grading/traj-*.json")):
+for path in sorted(glob.glob("/workspace/grading/traj-*.json")):
     data = json.load(open(path))
     reached = data["final"] == GOAL
     dist = abs(data["final"][0] - GOAL[0]) + abs(data["final"][1] - GOAL[1])
     reward = (1.0 if reached else -0.1 * dist) - 0.01 * data["steps"]
     out.append({"seed": data["seed"], "reward": round(reward, 3), "reached": reached, "steps": data["steps"]})
-json.dump(out, open("/grading/rewards.json", "w"))
+json.dump(out, open("/workspace/grading/rewards.json", "w"))
 print(json.dumps({"graded": len(out), "mean_reward": round(sum(r["reward"] for r in out) / len(out), 4) if out else 0}))
 `
 
@@ -104,20 +104,20 @@ func tail(s string, n int) string {
 }
 
 func rolloutEpisode(m machine, episode int) (trajectory, error) {
-	if _, err := m.runCmd("sh", []string{"-c", "mkdir -p /rollout"}, 15); err != nil {
+	if _, err := m.runCmd("sh", []string{"-c", "mkdir -p /workspace/rollout"}, 15); err != nil {
 		return trajectory{}, err
 	}
-	if err := m.writeFile("/rollout/env.py", environmentScript); err != nil {
+	if err := m.writeFile("/workspace/rollout/env.py", environmentScript); err != nil {
 		return trajectory{}, err
 	}
-	r, err := m.runCmd("python3", []string{"/rollout/env.py", fmt.Sprint(episode)}, 60)
+	r, err := m.runCmd("python3", []string{"/workspace/rollout/env.py", fmt.Sprint(episode)}, 60)
 	if err != nil {
 		return trajectory{}, err
 	}
 	if !r.success {
 		return trajectory{}, fmt.Errorf("rollout %d failed: %s", episode, tail(r.stderr, 300))
 	}
-	traj, err := m.runCmd("sh", []string{"-c", fmt.Sprintf("cat /rollout/traj-%d.json", episode)}, 15)
+	traj, err := m.runCmd("sh", []string{"-c", fmt.Sprintf("cat /workspace/rollout/traj-%d.json", episode)}, 15)
 	if err != nil {
 		return trajectory{}, err
 	}
@@ -129,10 +129,10 @@ func rolloutEpisode(m machine, episode int) (trajectory, error) {
 }
 
 func gradeInIsolation(grader machine, trajectories []trajectory) ([]reward, error) {
-	if _, err := grader.runCmd("sh", []string{"-c", "mkdir -p /grading"}, 15); err != nil {
+	if _, err := grader.runCmd("sh", []string{"-c", "mkdir -p /workspace/grading"}, 15); err != nil {
 		return nil, err
 	}
-	if err := grader.writeFile("/grading/grader.py", graderScript); err != nil {
+	if err := grader.writeFile("/workspace/grading/grader.py", graderScript); err != nil {
 		return nil, err
 	}
 	for _, t := range trajectories {
@@ -144,18 +144,18 @@ func gradeInIsolation(grader machine, trajectories []trajectory) ([]reward, erro
 		if err != nil {
 			return nil, err
 		}
-		if err := grader.writeFile(fmt.Sprintf("/grading/traj-%d.json", episode), string(body)); err != nil {
+		if err := grader.writeFile(fmt.Sprintf("/workspace/grading/traj-%d.json", episode), string(body)); err != nil {
 			return nil, err
 		}
 	}
-	g, err := grader.runCmd("python3", []string{"/grading/grader.py"}, 60)
+	g, err := grader.runCmd("python3", []string{"/workspace/grading/grader.py"}, 60)
 	if err != nil {
 		return nil, err
 	}
 	if !g.success {
 		return nil, fmt.Errorf("grading failed: %s", tail(g.stderr, 300))
 	}
-	out, err := grader.runCmd("sh", []string{"-c", "cat /grading/rewards.json"}, 15)
+	out, err := grader.runCmd("sh", []string{"-c", "cat /workspace/grading/rewards.json"}, 15)
 	if err != nil {
 		return nil, err
 	}

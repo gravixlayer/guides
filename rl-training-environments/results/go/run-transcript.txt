@@ -1,0 +1,5 @@
+episodes: 8 across 8 fork-identical environments
+grader isolation: grading ran in a machine no policy ever touched
+goal reached: 6/8, mean reward 0.525
+determinism proof: seeded policy produces identical rewards in all three languages
+exit: 0

@@ -61,7 +61,7 @@ def rollout(seed):
     return {"seed": seed, "trajectory": traj, "final": list(pos), "steps": len(traj) - 1}
 
 episode = int(sys.argv[1])
-json.dump(rollout(episode * 137 + 42), open(f"/rollout/traj-{episode}.json", "w"))
+json.dump(rollout(episode * 137 + 42), open(f"/workspace/rollout/traj-{episode}.json", "w"))
 print(f"episode {episode}: rolled out")
 `;
 
@@ -71,13 +71,13 @@ print(f"episode {episode}: rolled out")
 export const GRADER = `import json, sys, glob
 GOAL = [4, 4]
 out = []
-for path in sorted(glob.glob("/grading/traj-*.json")):
+for path in sorted(glob.glob("/workspace/grading/traj-*.json")):
     data = json.load(open(path))
     reached = data["final"] == GOAL
     dist = abs(data["final"][0] - GOAL[0]) + abs(data["final"][1] - GOAL[1])
     reward = (1.0 if reached else -0.1 * dist) - 0.01 * data["steps"]
     out.append({"seed": data["seed"], "reward": round(reward, 3), "reached": reached, "steps": data["steps"]})
-json.dump(out, open("/grading/rewards.json", "w"))
+json.dump(out, open("/workspace/grading/rewards.json", "w"))
 print(json.dumps({"graded": len(out), "mean_reward": round(sum(r["reward"] for r in out) / len(out), 4) if out else 0}))
 `;
 
@@ -94,26 +94,26 @@ export interface Reward { seed: number; reward: number; reached: boolean; steps:
 
 /** Roll out one episode in its machine. */
 export async function rolloutEpisode(env: RuntimeLike, episode: number): Promise<Trajectory> {
-  await env.runCmd("sh", { args: ["-c", "mkdir -p /rollout"], timeout: 15 });
-  await env.file.write("/rollout/env.py", ENVIRONMENT);
-  const r = await env.runCmd("python3", { args: ["/rollout/env.py", String(episode)], timeout: 60 });
+  await env.runCmd("sh", { args: ["-c", "mkdir -p /workspace/rollout"], timeout: 15 });
+  await env.file.write("/workspace/rollout/env.py", ENVIRONMENT);
+  const r = await env.runCmd("python3", { args: ["/workspace/rollout/env.py", String(episode)], timeout: 60 });
   if (!r.success) throw new Error(`rollout ${episode} failed: ${r.stderr.slice(-300)}`);
-  const traj = await env.runCmd("sh", { args: ["-c", `cat /rollout/traj-${episode}.json`], timeout: 15 });
+  const traj = await env.runCmd("sh", { args: ["-c", `cat /workspace/rollout/traj-${episode}.json`], timeout: 15 });
   return JSON.parse(traj.stdout) as Trajectory;
 }
 
 /** Grade trajectories in the isolated grader machine — the one machine that
  *  never ran a policy. */
 export async function gradeInIsolation(grader: RuntimeLike, trajectories: Trajectory[]): Promise<Reward[]> {
-  await grader.runCmd("sh", { args: ["-c", "mkdir -p /grading"], timeout: 15 });
-  await grader.file.write("/grading/grader.py", GRADER);
+  await grader.runCmd("sh", { args: ["-c", "mkdir -p /workspace/grading"], timeout: 15 });
+  await grader.file.write("/workspace/grading/grader.py", GRADER);
   for (const t of trajectories) {
     const episode = Math.round((t.seed - 42) / 137);
-    await grader.file.write(`/grading/traj-${episode}.json`, JSON.stringify(t));
+    await grader.file.write(`/workspace/grading/traj-${episode}.json`, JSON.stringify(t));
   }
-  const g = await grader.runCmd("python3", { args: ["/grading/grader.py"], timeout: 60 });
+  const g = await grader.runCmd("python3", { args: ["/workspace/grading/grader.py"], timeout: 60 });
   if (!g.success) throw new Error(`grading failed: ${g.stderr.slice(-300)}`);
-  const out = await grader.runCmd("sh", { args: ["-c", "cat /grading/rewards.json"], timeout: 15 });
+  const out = await grader.runCmd("sh", { args: ["-c", "cat /workspace/grading/rewards.json"], timeout: 15 });
   return JSON.parse(out.stdout) as Reward[];
 }
 
