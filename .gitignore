@@ -4,3 +4,9 @@ _upstream/
 results/osworld-runs/
 *.log
 .DS_Store
+
+# internal working documents — verification scaffolding and project tracking
+# are never shipped: readers get per-language artifacts, not our comparisons
+TRACKING.md
+ISSUES.md
+**/results/parity.md
