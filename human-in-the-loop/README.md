@@ -1,4 +1,4 @@
-# Human-in-the-loop browser automation — control that actually transfers
+# Human-in-the-Loop Browser Automation
 
 You finish this guide with an automation that drives a sign-in flow to its
 MFA wall, transfers control to a human through a live view — with agent input

@@ -1,4 +1,4 @@
-# Browser testing automation — real browser, red then green
+# Browser Testing Automation
 
 You finish this guide with a pull-request check that walks a checkout flow in
 a real browser inside an ephemeral runtime — and the exact evidence reviewers

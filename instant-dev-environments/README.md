@@ -1,4 +1,4 @@
-# Instant dev environments from snapshots — cold-vs-warm measured
+# Instant Dev Environments
 
 You finish this guide with a development environment — dependencies installed,
 dev server running — captured as a warm snapshot, plus a measured comparison:

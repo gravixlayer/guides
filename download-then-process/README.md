@@ -1,4 +1,4 @@
-# When the file you need is behind a login, and the analysis needs a computer
+# Browser Automation for File Downloads
 
 You finish this guide with an agent that signs into a web portal, downloads
 the reports a business runs on, and turns them into a dataset — inside one

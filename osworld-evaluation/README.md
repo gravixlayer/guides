@@ -1,4 +1,4 @@
-# Evaluating computer-use agents on OSWorld, without owning a single machine
+# Running the OSWorld Benchmark
 
 You finish this guide with a defensible benchmark result: OSWorld tasks executing
 inside cloud agent computers, each task booting from an identical restored

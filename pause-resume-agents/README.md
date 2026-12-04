@@ -1,4 +1,4 @@
-# Pause and resume stateful agents — memory intact, clock frozen
+# Pause and Resume Agents
 
 You finish this guide with proof that a running machine can be suspended
 mid-computation and resumed exactly where it stopped: an in-memory counter's

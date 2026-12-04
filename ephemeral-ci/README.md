@@ -1,4 +1,4 @@
-# CI where the machine exists for exactly one pull request
+# Ephemeral CI Runners
 
 You finish this guide with continuous integration in which every pull
 request's test suite runs inside a microVM created for that run and destroyed

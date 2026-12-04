@@ -1,4 +1,4 @@
-# Parallel agent execution: one prepared machine, forked into a fleet
+# Parallel Agent Execution
 
 You finish this guide with a workload that is prepared once — dataset,
 processor, dependencies — inside a single runtime, then forked into identical
