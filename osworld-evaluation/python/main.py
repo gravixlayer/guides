@@ -252,9 +252,9 @@ def ensure_template(template):
     import gravixlayer
 
     client = gravixlayer.GravixLayer()
-    templates = client.templates.list()
-    entries = templates.get("templates", templates) if isinstance(templates, dict) else templates
-    names = [t.get("name") if isinstance(t, dict) else getattr(t, "name", "") for t in entries]
+    # Verified SDK contract: list() returns TemplateListResponse, a dataclass
+    # whose .templates carries TemplateInfo objects with a .name attribute.
+    names = [t.name for t in client.templates.list().templates]
     if template in names:
         print(f"template {template}: exists, reusing")
         return

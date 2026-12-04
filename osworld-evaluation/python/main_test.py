@@ -1,6 +1,8 @@
 """Unit tests for the osworld harness — pure logic only, nothing touches the network."""
 import pytest
 
+import main
+
 from main import (
     parse_options, model_key_env, parse_python_version, supported_python,
     select_tasks, shard, mark_clean_state_provider, lane_budget_ms, hash_tree,
@@ -91,3 +93,42 @@ def test_hash_tree_deterministic_and_content_sensitive(tmp_path):
     assert digest() == first  # deterministic
     (tmp_path / "a.txt").write_text("changed")
     assert digest() != first  # content-sensitive
+
+
+class TemplateListResponseShape:
+    """Faithful fake of the verified SDK contract: list() returns an object
+    whose .templates carries objects with .name — not dicts, not a plain list."""
+
+    def __init__(self, names):
+        self.templates = [type("TemplateInfo", (), {"name": n})() for n in names]
+        self.limit = 100
+        self.offset = 0
+
+
+def test_ensure_template_reuses_existing_without_building(monkeypatch, capsys):
+    import sys
+    import types
+
+    calls = []
+    fake_sdk = types.ModuleType("gravixlayer")
+    fake_sdk.GravixLayer = lambda: type("C", (), {"templates": type("T", (), {"list": lambda self: TemplateListResponseShape(["osworld-abcd1234"])})()})()
+    monkeypatch.setitem(sys.modules, "gravixlayer", fake_sdk)
+    monkeypatch.setattr(main, "run", lambda *a, **k: calls.append(a))
+    main.ensure_template("osworld-abcd1234")
+    assert calls == []  # exists — the slow build never runs
+    assert "reusing" in capsys.readouterr().out
+
+
+def test_ensure_template_builds_when_missing(monkeypatch, capsys):
+    import sys
+    import types
+
+    calls = []
+    fake_sdk = types.ModuleType("gravixlayer")
+    fake_sdk.GravixLayer = lambda: type("C", (), {"templates": type("T", (), {"list": lambda self: TemplateListResponseShape(["osworld-other99"])})()})()
+    monkeypatch.setitem(sys.modules, "gravixlayer", fake_sdk)
+    monkeypatch.setattr(main, "run", lambda *a, **k: calls.append(a))
+    main.ensure_template("osworld-abcd1234")
+    assert len(calls) == 1
+    assert "desktop_env.providers.gravix.build_template" in calls[0][1]
+    assert "building" in capsys.readouterr().out
