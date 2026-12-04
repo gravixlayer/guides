@@ -1,0 +1,18 @@
+check run 1/2 — pull request build (contains the defect)…
+  ✓ navigate to /
+  ✓ fill #email with an invalid address
+  ✓ fill #card with a test number
+  ✓ click #place-order
+  ✗ assert the order is rejected — result text: Order confirmed: {"email":"not-an-email","order_id":"ord_781"}
+
+check result: FAIL
+
+check run 2/2 — after the fix lands…
+  ✓ navigate to /
+  ✓ fill #email with an invalid address
+  ✓ fill #card with a test number
+  ✓ click #place-order
+  ✓ assert the order is rejected — result text: Rejected: email required
+check result: PASS
+
+summary: PR build FAIL → fixed build PASS
