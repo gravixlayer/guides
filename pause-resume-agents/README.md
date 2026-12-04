@@ -53,7 +53,7 @@ await sandbox.resume();
 
 ## The measured proof
 
-Measured run, full transcript in [`artifacts/pause-resume-proof.txt`](artifacts/pause-resume-proof.txt):
+Measured run, full transcript in [`results/typescript/pause-resume-proof.txt`](results/typescript/pause-resume-proof.txt):
 
 ```
 evidence lines: 61

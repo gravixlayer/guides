@@ -63,7 +63,7 @@ including across failed runs, which the test suite covers.
 ## Measured cold vs warm
 
 Measured run — flask + numpy dependency install as the cold ritual, three
-boots per path, full transcript in [`artifacts/cold-vs-warm.txt`](artifacts/cold-vs-warm.txt):
+boots per path, full transcript in [`results/typescript/cold-vs-warm.txt`](results/typescript/cold-vs-warm.txt):
 
 ```
 cold boots (3):  7.0s 6.9s 6.8s  → median 6.9s

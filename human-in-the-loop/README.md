@@ -70,7 +70,7 @@ control returns with `agent` mode and the automation drives on to completion.
 ## The verified handoff proof
 
 Measured end-to-end on the live platform, full transcript in
-[`artifacts/handoff-proof.txt`](artifacts/handoff-proof.txt):
+[`results/typescript/handoff-proof.txt`](results/typescript/handoff-proof.txt):
 
 ```
 live view serves a human-openable link: true

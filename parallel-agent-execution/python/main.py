@@ -146,9 +146,22 @@ def run(client, a):
 
 def render_table(rows):
     base = next((r["wall_ms"] for r in rows if r["workers"] == 1), rows[0]["wall_ms"] if rows else 1)
-    out = ["workers | wall-clock | speedup | shards | lines", "--------|-----------|---------|--------|------"]
+    # fixed-width columns: every cell padded to its header width — the table
+    # must align in any monospace rendering, artifact or docs embed
+    cols = [
+        ("workers", 7, lambda r: str(r["workers"])),
+        ("wall-clock", 10, lambda r: f"{r['wall_ms'] / 1000:.1f}s"),
+        ("speedup", 7, lambda r: f"{base / r['wall_ms']:.2f}x"),
+        ("shards", 6, lambda r: str(r["shards_processed"])),
+        ("lines", 5, lambda r: str(r["lines"])),
+    ]
+
+    def line(cells):
+        return " | ".join(c.ljust(cols[i][1]) for i, c in enumerate(cells))
+
+    out = [line([c[0] for c in cols]), "-+-".join("-" * c[1] for c in cols)]
     for r in rows:
-        out.append(f"{str(r['workers']):<7} | {r['wall_ms'] / 1000:.1f}s{'':<4} | {base / r['wall_ms']:.2f}x{'':<2} | {r['shards_processed']} | {r['lines']}")
+        out.append(line([c[2](r) for c in cols]))
     return "\n".join(out)
 
 

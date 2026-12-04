@@ -78,10 +78,10 @@ transcripts are committed verbatim in [`results/`](results/).
 
 | Scenario | Outcome | Wall time (create → destroy) |
 |---|---|---:|
-| [`--demo`](results/demo.txt): generated project, 2 tests | 2 passed, exit 0 | 3.8 s |
-| [Real repository](results/real-repo.txt): `pallets/itsdangerous@672971d`, install + full suite | 297 passed, exit 0 | 10.4 s |
-| [Suite that collects nothing](results/failing-suite.txt): `-k nonexistent_test_name` | pytest exit 5, propagated | 9.4 s |
-| [Hostile input](results/rejected-input.txt): `--repo "--upload-pack=touch /tmp/pwned"` | rejected, exit 1, no machine created | — |
+| [`--demo`](results/typescript/demo.txt): generated project, 2 tests | 2 passed, exit 0 | 3.8 s |
+| [Real repository](results/typescript/real-repo.txt): `pallets/itsdangerous@672971d`, install + full suite | 297 passed, exit 0 | 10.4 s |
+| [Suite that collects nothing](results/typescript/failing-suite.txt): `-k nonexistent_test_name` | pytest exit 5, propagated | 9.4 s |
+| [Hostile input](results/typescript/rejected-input.txt): `--repo "--upload-pack=touch /tmp/pwned"` | rejected, exit 1, no machine created | — |
 
 Wall time is measured from the Gravix API call that creates the machine to
 the one that destroys it, from a client in AWS `us-east-1`. The 3.8 s demo

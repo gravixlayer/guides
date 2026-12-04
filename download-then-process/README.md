@@ -126,7 +126,7 @@ start to artifacts written, machine creation included:
 | 4 | 7.7 s | success |
 
 The full transcript of the fourth, stage-timed, is committed at
-[`results/run-transcript.txt`](results/run-transcript.txt):
+[`results/typescript/run-transcript.txt`](results/typescript/run-transcript.txt):
 
 ```
 runtime 8cd00992-…: created (browser-small)
@@ -146,7 +146,7 @@ takes about five seconds of the seven. The three downloads together take 0.6
 s, and parsing them into the dataset another 0.4. Nothing here is waiting on
 a transfer, because there is none.
 
-The artifact it produced, [`results/summary.json`](results/summary.json):
+The artifact it produced, [`results/typescript/summary.json`](results/typescript/summary.json):
 
 | Measure | Value |
 |---|---:|
@@ -157,8 +157,8 @@ The artifact it produced, [`results/summary.json`](results/summary.json):
 | globex | 92,407.95 |
 | northwind | 87,745.54 |
 
-The raw downloads are committed beside it ([`report-1.csv`](results/report-1.csv),
-[`report-2.csv`](results/report-2.csv), [`report-3.csv`](results/report-3.csv)),
+The raw downloads are committed beside it ([`report-1.csv`](results/typescript/report-1.csv),
+[`report-2.csv`](results/typescript/report-2.csv), [`report-3.csv`](results/typescript/report-3.csv)),
 40 invoices each. Because the portal's data is seeded, every successful run
 reproduces these numbers exactly.
 

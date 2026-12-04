@@ -156,9 +156,18 @@ export async function run(client: ClientLike, a: Args): Promise<ScalingRow[]> {
 
 export function renderTable(rows: ScalingRow[]): string {
   const base = rows.find((r) => r.workers === 1)?.wallMs ?? rows[0]?.wallMs ?? 1;
-  const out = ["workers | wall-clock | speedup | shards | lines", "--------|-----------|---------|--------|------"];
-  for (const r of rows)
-    out.push(`${String(r.workers).padEnd(7)} | ${`${(r.wallMs / 1000).toFixed(1)}s`.padEnd(9)} | ${`${(base / r.wallMs).toFixed(2)}x`.padEnd(7)} | ${r.shardsProcessed} | ${r.lines}`);
+  // fixed-width columns: every cell padded to its header width — the table
+  // must align in any monospace rendering, artifact or docs embed
+  const cols = [
+    { head: "workers", width: 7, cell: (r: ScalingRow) => String(r.workers) },
+    { head: "wall-clock", width: 10, cell: (r: ScalingRow) => `${(r.wallMs / 1000).toFixed(1)}s` },
+    { head: "speedup", width: 7, cell: (r: ScalingRow) => `${(base / r.wallMs).toFixed(2)}x` },
+    { head: "shards", width: 6, cell: (r: ScalingRow) => String(r.shardsProcessed) },
+    { head: "lines", width: 5, cell: (r: ScalingRow) => String(r.lines) },
+  ];
+  const line = (cells: string[]) => cells.map((c, i) => c.padEnd(cols[i].width)).join(" | ");
+  const out = [line(cols.map((c) => c.head)), cols.map((c) => "-".repeat(c.width)).join("-+-")];
+  for (const r of rows) out.push(line(cols.map((c) => c.cell(r))));
   return out.join("\n");
 }
 

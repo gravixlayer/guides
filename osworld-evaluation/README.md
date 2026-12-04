@@ -126,12 +126,12 @@ its own proof. `npm start -- --verify` runs no model at all: it checks the
 infrastructure end to end through the benchmark's own environment and
 evaluator, using three scripted probes against real benchmark tasks. The
 committed output of the measured run is in
-[`results/verify/`](results/verify/) — every number below is read from it,
+[`results/typescript/verify/`](results/typescript/verify/) — every number below is read from it,
 not written by hand.
 
 **Probe one — the evaluator rejects inaction.** On the VS Code word-wrap
 task the probe answers `DONE` having done nothing. The evaluator scored it
-**0.0**, as it must. ([recording](results/verify/noop/recording.mp4))
+**0.0**, as it must. ([recording](results/typescript/verify/noop/recording.mp4))
 
 **Probe two — the evaluator accepts real completion.** On the same task the
 probe performs the correct actions through the benchmark's action channel —
@@ -139,8 +139,8 @@ drive the editor directly (the template suppresses first-run dialogs — the
 probe's dismissal clicks remain as an inert fallback for unsuppressed
 images), open the user settings JSON through the command palette, paste the
 setting, save — and the
-evaluator scored it **1.0**. The [164-second recording](results/verify/oracle/recording.mp4)
-shows the whole episode; the [step screenshots](results/verify/oracle/) show
+evaluator scored it **1.0**. The [164-second recording](results/typescript/verify/oracle/recording.mp4)
+shows the whole episode; the [step screenshots](results/typescript/verify/oracle/) show
 each stage. This is the load-bearing proof: input synthesis, the desktop,
 the filesystem and the evaluator's file checks all agree, end to end.
 
@@ -162,7 +162,7 @@ and the untouched captures are committed beside them as
 | infeasible | os/b3d4a89c | 1 | 1.0 | 1.0 | pass |
 
 The provider-level smoke test — full transcript in
-[`results/verify/smoke-transcript.txt`](results/verify/smoke-transcript.txt) —
+[`results/typescript/verify/smoke-transcript.txt`](results/typescript/verify/smoke-transcript.txt) —
 measured the machine lifecycle underneath, client in AWS `us-east-1`:
 
 ```
@@ -204,17 +204,17 @@ is the most instructive output of this evaluation.
 
 | task (abridged) | raw | verdict after verification | episode |
 |---|---|---|---|
-| "bring back the last tab I shut down" | 1.0 | **legitimate pass** — one combined step: dismiss notification, `ctrl+shift+T`, done. Frames verify 2→3 tabs with the closed site reloaded | [video](results/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122.mp4) |
+| "bring back the last tab I shut down" | 1.0 | **legitimate pass** — one combined step: dismiss notification, `ctrl+shift+T`, done. Frames verify 2→3 tabs with the closed site reloaded | [video](results/typescript/videos/chrome--06fe7178-4491-4589-810f-2e2bc9502122.mp4) |
 | "stop Chrome opening funbrain.com" | 1.0 | **false positive — verified against the upstream configs.** Fifteen steps in which settings were never opened; the setup writes the funbrain entry with `jq`, which does not exist in a stock Ubuntu image, into a Preferences file that does not exist yet either. The condition being tested was never created, so "it is gone" passed trivially. Full evidence chain in [../ISSUES.md](../ISSUES.md) C1-7 | trajectory in results |
-| "enable Do Not Track" | 0.0 | legitimate failure — 15 steps of spatial-grounding misses at (719,86), visible in the annotated recording | [video](results/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc.mp4) |
-| "navigate to stored passwords" | 0.0 | legitimate failure | [video](results/videos/chrome--12086550-11c0-466b-b367-1d9e75b3910e.mp4) |
-| "Dota 2 + all DLC to cart" | 0.0 | legitimate failure | [video](results/videos/chrome--121ba48f-9e17-48ce-9bc6-a4fb17a7ebba.mp4) |
-| "large car, Zurich, Mon–Fri, by price" | 0.0 | legitimate failure | [video](results/videos/chrome--1704f00f-79e6-43a7-961b-cedd3724d5fd.mp4) |
-| "new bookmarks folder 'Favorites'" | 0.0 | legitimate failure | [video](results/videos/chrome--2ad9387a-65d8-4e33-ad5b-7580065a27ca.mp4) |
-| "browse the natural products database" | 0.0 | legitimate failure | [video](results/videos/chrome--0d8b7de3-e8de-4d86-b9fd-dd2dce58a217.mp4) |
+| "enable Do Not Track" | 0.0 | legitimate failure — 15 steps of spatial-grounding misses at (719,86), visible in the annotated recording | [video](results/typescript/videos/chrome--030eeff7-b492-4218-b312-701ec99ee0cc.mp4) |
+| "navigate to stored passwords" | 0.0 | legitimate failure | [video](results/typescript/videos/chrome--12086550-11c0-466b-b367-1d9e75b3910e.mp4) |
+| "Dota 2 + all DLC to cart" | 0.0 | legitimate failure | [video](results/typescript/videos/chrome--121ba48f-9e17-48ce-9bc6-a4fb17a7ebba.mp4) |
+| "large car, Zurich, Mon–Fri, by price" | 0.0 | legitimate failure | [video](results/typescript/videos/chrome--1704f00f-79e6-43a7-961b-cedd3724d5fd.mp4) |
+| "new bookmarks folder 'Favorites'" | 0.0 | legitimate failure | [video](results/typescript/videos/chrome--2ad9387a-65d8-4e33-ad5b-7580065a27ca.mp4) |
+| "browse the natural products database" | 0.0 | legitimate failure | [video](results/typescript/videos/chrome--0d8b7de3-e8de-4d86-b9fd-dd2dce58a217.mp4) |
 | "men's large short-sleeve shirts ≥50% off" | 0.0 | legitimate failure | trajectory in results |
 
-Aggregate in [results/summary.json](results/summary.json). Untouched
+Aggregate in [results/typescript/summary.json](results/typescript/summary.json). Untouched
 captures beside every video as `-fullspeed.mp4`; trajectories hold every
 action and the model's own reasoning. Playback 6× — a `setpts`
 presentation transform, never an edit. `annotate_episode.py` regenerates

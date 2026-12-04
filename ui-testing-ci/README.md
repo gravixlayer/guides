@@ -68,7 +68,7 @@ narrated.
 ## The measured red-green run
 
 Measured end-to-end on the live platform, transcript in
-[`artifacts/red-green-run.txt`](artifacts/red-green-run.txt):
+[`results/typescript/red-green-run.txt`](results/typescript/red-green-run.txt):
 
 ```
 check run 1/2 — pull request build (contains the defect)…
@@ -88,8 +88,8 @@ summary: PR build FAIL → fixed build PASS
 ```
 
 The evidence images — captured at the assertion instant in each run — are
-committed alongside: [`artifacts/check-fail.png`](artifacts/check-fail.png)
-shows the wrongly-confirmed order; [`artifacts/check-pass.png`](artifacts/check-pass.png)
+committed alongside: [`results/typescript/check-fail.png`](results/typescript/check-fail.png)
+shows the wrongly-confirmed order; [`results/typescript/check-pass.png`](results/typescript/check-pass.png)
 shows the correct rejection. This is the shape reviewers act on: the red
 check proves the suite detects the defect, the green check proves the fix
 resolves it — a suite that only ever passes proves nothing.

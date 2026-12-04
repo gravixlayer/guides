@@ -69,7 +69,7 @@ the measured result, not a promise.
 The cost that matters in fan-out is the cost of the copies. Measured with
 method — base-large, three iterations per fan-out, fresh parent each time,
 the fork call itself timed, full transcript in
-[`artifacts/fork-latency.txt`](artifacts/fork-latency.txt):
+[`results/typescript/fork-latency.txt`](results/typescript/fork-latency.txt):
 
 ```
 fork 1 copies: 850ms, 618ms, 860ms → median 850ms
@@ -90,7 +90,7 @@ is a different category from fan-out on provisioned ones.
 
 End-to-end sweep — 10 shards of fixed CPU work, the same total work at
 increasing fan-out, on base-large. Full transcript in
-[`artifacts/scaling-sweep.txt`](artifacts/scaling-sweep.txt):
+[`results/typescript/scaling-sweep.txt`](results/typescript/scaling-sweep.txt):
 
 ```
 workers | wall-clock | speedup | shards | lines
