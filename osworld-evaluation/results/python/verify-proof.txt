@@ -1,0 +1,15 @@
+osworld-evaluation — infrastructure verification (--verify), live run
+========================================================================
+
+The harness's own verification: three real OSWorld tasks through the
+benchmark's environment and evaluator, each with a known expected score.
+
+  probe=noop: score=0.0 expected=0.0 pass=True (actions=1, recorded=True)
+    task: Please help me set the current user's line length for code wrapping to 50 charac
+  probe=oracle: score=1.0 expected=1.0 pass=True (actions=7, recorded=True)
+    task: Please help me set the current user's line length for code wrapping to 50 charac
+  probe=infeasible: score=1.0 expected=1.0 pass=True (actions=1, recorded=True)
+    task: I want to switch on the Bluetooth. Can you help me?
+
+verify: infrastructure OK — results/verify/
+probes passing: 3/3
