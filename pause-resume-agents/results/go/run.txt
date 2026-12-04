@@ -1,0 +1,10 @@
+$ go run .
+pausing for 15s of wall clock…
+resumed — letting it run 6s more
+runtime b39708fc-62fe-42fb-a897-49aef182bf79: destroyed
+
+evidence lines: 61
+sequence unbroken across pause: true
+guest clock frozen while paused: true (max gap 0.22s vs 15.5s wall)
+verdict: PROOF HOLDS
+[exit 0]

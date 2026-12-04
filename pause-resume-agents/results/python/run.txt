@@ -1,0 +1,9 @@
+$ python3 main.py
+pausing for 15s of wall clock…
+resumed — letting it run 6s more
+
+evidence lines: 61
+sequence unbroken across pause: True
+guest clock frozen while paused: True (max gap 0.22s vs 15.5s wall)
+verdict: PROOF HOLDS
+[exit 0]
