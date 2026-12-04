@@ -23,21 +23,19 @@ func (f *fakeMachine) writeFile(p, c string) error { return nil }
 func (f *fakeMachine) kill() error                 { return nil }
 func (f *fakeMachine) pause() error                { *f.log = append(*f.log, "pause"); return nil }
 func (f *fakeMachine) resume() error               { *f.log = append(*f.log, "resume"); return nil }
-func (f *fakeMachine) runCmd(command string, args []string, timeout int) (cmdResult, error) {
+func (f *fakeMachine) runCmd(command string, args []string, timeout int, background bool) (cmdResult, error) {
 	joined := strings.Join(args, " ")
 	switch {
-	case strings.Contains(joined, "nohup"):
+	case background && command == "python3":
 		*f.log = append(*f.log, "boot")
-		if !f.healthy {
-			return cmdResult{success: false, stderr: "bind error"}, nil
-		}
-		return cmdResult{success: true, stdout: `{"status":"ok"}`}, nil
-	case strings.Contains(joined, "healthz"):
-		if f.healthy {
+		return cmdResult{success: true}, nil
+	case command == "python3" && strings.Contains(joined, "urllib"):
+		if strings.Contains(joined, "healthz") {
+			if !f.healthy {
+				return cmdResult{success: false, stderr: "connection refused"}, nil
+			}
 			return cmdResult{success: true, stdout: `{"status":"ok"}`}, nil
 		}
-		return cmdResult{success: true, stdout: "dead"}, nil
-	case strings.Contains(joined, "curl -s"):
 		if f.healthy {
 			return cmdResult{success: true, stdout: "<h1>fixture-shop</h1>"}, nil
 		}

@@ -12,17 +12,20 @@ One-key contract: GRAVIXLAYER_API_KEY is the only secret.
 import sys
 import time
 
-APP = 'import http.server, json, time\n\nclass App(http.server.BaseHTTPRequestHandler):\n    def log_message(self, *a): pass\n    def do_GET(self):\n        if self.path == "/healthz":\n            body = json.dumps({"status": "ok", "app": "fixture-shop"}).encode()\n            self.send_response(200)\n            self.send_header("Content-Type", "application/json")\n        elif self.path == "/":\n            body = b"""<html><body><h1>fixture-shop</h1><ul>\n<li>widget — $12</li><li>gadget — $34</li><li>doohickey — $56</li>\n</ul><div id=\'tagline\'>scaffolded by the agent, running in its own machine</div></body></html>"""\n            self.send_response(200)\n            self.send_header("Content-Type", "text/html")\n        else:\n            body = b"not found"\n            self.send_response(404)\n            self.send_header("Content-Type", "text/plain")\n        self.send_header("Content-Length", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\nhttp.server.HTTPServer(("0.0.0.0", 3000), App).serve_forever()\n'
+APP = 'import http.server, json, time\n\nclass App(http.server.BaseHTTPRequestHandler):\n    def log_message(self, *a): pass\n    def do_GET(self):\n        if self.path == "/healthz":\n            body = json.dumps({"status": "ok", "app": "fixture-shop"}).encode()\n            self.send_response(200)\n            self.send_header("Content-Type", "application/json")\n        elif self.path == "/":\n            body = b"""<html><body><h1>fixture-shop</h1><ul>\n<li>widget - $12</li><li>gadget - $34</li><li>doohickey - $56</li>\n</ul><div id=\'tagline\'>scaffolded by the agent, running in its own machine</div></body></html>"""\n            self.send_response(200)\n            self.send_header("Content-Type", "text/html")\n        else:\n            body = b"not found"\n            self.send_response(404)\n            self.send_header("Content-Type", "text/plain")\n        self.send_header("Content-Length", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\nhttp.server.HTTPServer(("0.0.0.0", 13000), App).serve_forever()\n'
 
 
 def scaffold_and_run(env):
     """Scaffold the app and boot its dev server. Returns the health proof."""
     env.run_command("sh", args=["-c", "mkdir -p /workspace/app"], timeout=15)
     env.file.write("/workspace/app/server.py", APP)
-    boot = env.run_command("sh", args=["-c", "cd /workspace/app && (nohup python3 server.py > server.log 2>&1 &) && for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done && curl -sf http://127.0.0.1:3000/healthz"], timeout=30)
+    # verified pattern: native background execution + curl readiness probing
+    env.run_cmd("python3", args=["/workspace/app/server.py"], background=True)
+    probe = "import urllib.request,time,sys\nfor _ in range(30):\n    try: print(urllib.request.urlopen('http://127.0.0.1:13000/healthz',timeout=2).read().decode()); sys.exit(0)\n    except Exception: time.sleep(1)\nsys.exit(1)"
+    boot = env.run_cmd("python3", args=["-c", probe], timeout=60)
     if not boot.success:
         raise RuntimeError(f"dev server failed to boot: {boot.stderr[-200:]}")
-    page = env.run_command("sh", args=["-c", "curl -s http://127.0.0.1:3000/"], timeout=15)
+    page = env.run_cmd("python3", args=["-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:13000/', timeout=5).read().decode())"], timeout=15)
     return {"healthy": '"ok"' in boot.stdout, "serving_html": "fixture-shop" in page.stdout}
 
 
@@ -33,7 +36,7 @@ def prove_warm_resume(env):
     env.pause()
     started = time.time()
     env.resume()
-    page = env.run_command("sh", args=["-c", "curl -s http://127.0.0.1:3000/healthz"], timeout=15)
+    page = env.run_cmd("python3", args=["-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:13000/healthz', timeout=5).read().decode())"], timeout=15)
     return {"survived_pause": '"ok"' in page.stdout, "latency_ms": int((time.time() - started) * 1000)}
 
 

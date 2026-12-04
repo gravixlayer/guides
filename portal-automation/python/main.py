@@ -97,7 +97,13 @@ def file_claim(machine, carrier, port):
     started = time.time()
     machine.run_command("sh", args=["-c", "mkdir -p /workspace/portal"], timeout=15)
     machine.file.write("/workspace/portal/server.py", portal_fixture(carrier, port))
-    machine.run_command("sh", args=["-c", "cd /workspace/portal && (nohup python3 server.py > server.log 2>&1 &) && sleep 2"], timeout=20)
+    # verified pattern: native background execution + curl readiness probing
+    machine.run_cmd("python3", args=["/workspace/portal/server.py"], background=True)
+    ready = machine.run_cmd("curl", args=[
+        "-sf", "--retry", "20", "--retry-delay", "1", "--retry-connrefused",
+        "-o", "/dev/null", f"http://127.0.0.1:{port}/login"], timeout=60)
+    if not ready.success:
+        raise RuntimeError(f"{carrier}: portal never became ready")
 
     # the verified browser contract — same shape as download-then-process
     opened = machine.browser.open(headless=True)
@@ -154,11 +160,11 @@ def main():
 
     print(f"creating {args['portals']} portal machines — one per carrier, worked in parallel…")
     with ThreadPoolExecutor(max_workers=args["portals"]) as pool:
-        machines = list(pool.map(lambda _: gx.runtime.create(template="base-small"), range(args["portals"])))
+        machines = list(pool.map(lambda _: gx.runtime.create(template="browser-small"), range(args["portals"])))
     try:
         with ThreadPoolExecutor(max_workers=len(machines)) as pool:
             results = list(pool.map(
-                lambda mi: file_claim(mi[0], CARRIERS[mi[1]], 8080 + mi[1]),
+                lambda mi: file_claim(mi[0], CARRIERS[mi[1]], 18080 + mi[1]),
                 zip(machines, range(len(machines)))))
         print("\n" + render_report(results, time.time() - started))
         return 0 if len(results) == args["portals"] else 1

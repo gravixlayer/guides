@@ -26,7 +26,7 @@ class App(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
         elif self.path == "/":
             body = b"""<html><body><h1>fixture-shop</h1><ul>
-<li>widget — $12</li><li>gadget — $34</li><li>doohickey — $56</li>
+<li>widget - $12</li><li>gadget - $34</li><li>doohickey - $56</li>
 </ul><div id='tagline'>scaffolded by the agent, running in its own machine</div></body></html>"""
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
@@ -38,7 +38,7 @@ class App(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-http.server.HTTPServer(("0.0.0.0", 3000), App).serve_forever()
+http.server.HTTPServer(("0.0.0.0", 13000), App).serve_forever()
 `;
 
 export interface CmdResult { success: boolean; stdout: string; stderr: string; exitCode: number }
@@ -56,12 +56,13 @@ export interface RuntimeLike {
 export async function scaffoldAndRun(env: RuntimeLike): Promise<{ healthy: boolean; servingHtml: boolean }> {
   await env.runCmd("sh", { args: ["-c", "mkdir -p /workspace/app"], timeout: 15 });
   await env.file.write("/workspace/app/server.py", APP);
-  const boot = await env.runCmd("sh", {
-    args: ["-c", "cd /workspace/app && (nohup python3 server.py > server.log 2>&1 &) && for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done && curl -sf http://127.0.0.1:3000/healthz"],
-    timeout: 30,
-  });
+  // verified pattern: native background execution + curl readiness probing
+  await env.runCmd("python3", { args: ["/workspace/app/server.py"], background: true } as any);
+  // readiness probing with the tool guaranteed present: python3 itself
+  const probe = "import urllib.request,time,sys\nfor _ in range(30):\n    try: print(urllib.request.urlopen('http://127.0.0.1:13000/healthz',timeout=2).read().decode()); sys.exit(0)\n    except Exception: time.sleep(1)\nsys.exit(1)";
+  const boot = await env.runCmd("python3", { args: ["-c", probe], timeout: 60 });
   if (!boot.success) throw new Error(`dev server failed to boot: ${boot.stderr.slice(-200)}`);
-  const page = await env.runCmd("sh", { args: ["-c", "curl -s http://127.0.0.1:3000/"], timeout: 15 });
+  const page = await env.runCmd("python3", { args: ["-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:13000/', timeout=5).read().decode())"], timeout: 15 });
   return { healthy: boot.stdout.includes('"ok"'), servingHtml: page.stdout.includes("fixture-shop") };
 }
 
@@ -72,7 +73,7 @@ export async function proveWarmResume(env: RuntimeLike): Promise<{ survivedPause
   await env.pause();
   const started = Date.now();
   await env.resume();
-  const page = await env.runCmd("sh", { args: ["-c", "curl -s http://127.0.0.1:3000/healthz"], timeout: 15 });
+  const page = await env.runCmd("python3", { args: ["-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:13000/healthz', timeout=5).read().decode())"], timeout: 15 });
   return { survivedPause: page.stdout.includes('"ok"'), latencyMs: Date.now() - started };
 }
 

@@ -105,7 +105,13 @@ export async function fileClaim(machine: any, carrier: string, port: number): Pr
   const started = Date.now();
   await machine.runCmd("sh", { args: ["-c", "mkdir -p /workspace/portal"], timeout: 15 });
   await machine.file.write("/workspace/portal/server.py", portalFixture(carrier, port));
-  await machine.runCmd("sh", { args: ["-c", `cd /workspace/portal && (nohup python3 server.py > server.log 2>&1 &) && sleep 2`], timeout: 20 });
+  // verified pattern: native background execution + curl readiness probing
+  await machine.runCmd("python3", { args: ["/workspace/portal/server.py"], background: true } as any);
+  const ready = await machine.runCmd("curl", {
+    args: ["-sf", "--retry", "20", "--retry-delay", "1", "--retry-connrefused", "-o", "/dev/null", `http://127.0.0.1:${port}/login`],
+    timeout: 60,
+  });
+  if (!ready.success) throw new Error(`${carrier}: portal never became ready`);
 
   // the verified browser contract: open() -> browserId, then every action
   // carries the browserId — same shape as download-then-process

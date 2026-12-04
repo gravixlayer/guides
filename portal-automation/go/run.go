@@ -25,7 +25,7 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Printf("creating %d portal machines — one per carrier, worked in parallel…\n", portals)
-	machines, err := createRuntimes(gx, "base-small", portals)
+	machines, err := createRuntimes(gx, "browser-small", portals)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)

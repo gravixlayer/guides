@@ -19,7 +19,7 @@ class App(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
         elif self.path == "/":
             body = b"""<html><body><h1>fixture-shop</h1><ul>
-<li>widget — $12</li><li>gadget — $34</li><li>doohickey — $56</li>
+<li>widget - $12</li><li>gadget - $34</li><li>doohickey - $56</li>
 </ul><div id='tagline'>scaffolded by the agent, running in its own machine</div></body></html>"""
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
@@ -31,7 +31,7 @@ class App(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-http.server.HTTPServer(("0.0.0.0", 3000), App).serve_forever()
+http.server.HTTPServer(("0.0.0.0", 13000), App).serve_forever()
 `
 
 type cmdResult struct {
@@ -44,7 +44,7 @@ type cmdResult struct {
 type machine interface {
 	id() string
 	writeFile(path, content string) error
-	runCmd(command string, args []string, timeoutSeconds int) (cmdResult, error)
+	runCmd(command string, args []string, timeoutSeconds int, background bool) (cmdResult, error)
 	pause() error
 	resume() error
 	kill() error
@@ -64,20 +64,25 @@ func tail(s string, n int) string {
 
 // scaffoldAndRun writes the app, boots its dev server, and probes health.
 func scaffoldAndRun(m machine) (scaffoldProof, error) {
-	if _, err := m.runCmd("sh", []string{"-c", "mkdir -p /workspace/app"}, 15); err != nil {
+	if _, err := m.runCmd("sh", []string{"-c", "mkdir -p /workspace/app"}, 15, false); err != nil {
 		return scaffoldProof{}, err
 	}
 	if err := m.writeFile("/workspace/app/server.py", appFixture); err != nil {
 		return scaffoldProof{}, err
 	}
-	boot, err := m.runCmd("sh", []string{"-c", "cd /workspace/app && (nohup python3 server.py > server.log 2>&1 &) && for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done && curl -sf http://127.0.0.1:3000/healthz"}, 30)
+	// verified pattern: native background execution + curl readiness probing
+	if _, err := m.runCmd("python3", []string{"/workspace/app/server.py"}, 0, true); err != nil {
+		return scaffoldProof{}, err
+	}
+	probe := "import urllib.request,time,sys\nfor _ in range(30):\n    try: print(urllib.request.urlopen('http://127.0.0.1:13000/healthz',timeout=2).read().decode()); sys.exit(0)\n    except Exception: time.sleep(1)\nsys.exit(1)"
+	boot, err := m.runCmd("python3", []string{"-c", probe}, 60, false)
 	if err != nil {
 		return scaffoldProof{}, err
 	}
 	if !boot.success {
 		return scaffoldProof{}, fmt.Errorf("dev server failed to boot: %s", tail(boot.stderr, 200))
 	}
-	page, err := m.runCmd("sh", []string{"-c", "curl -s http://127.0.0.1:3000/"}, 15)
+	page, err := m.runCmd("python3", []string{"-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:13000/', timeout=5).read().decode())"}, 15, false)
 	if err != nil {
 		return scaffoldProof{}, err
 	}
@@ -98,7 +103,7 @@ func proveWarmResume(m machine) (warmProof, error) {
 	if err := m.resume(); err != nil {
 		return warmProof{}, fmt.Errorf("resume: %w", err)
 	}
-	page, err := m.runCmd("sh", []string{"-c", "curl -s http://127.0.0.1:3000/healthz"}, 15)
+	page, err = m.runCmd("python3", []string{"-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:13000/healthz', timeout=5).read().decode())"}, 15, false)
 	if err != nil {
 		return warmProof{}, err
 	}

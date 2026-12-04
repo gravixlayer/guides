@@ -13,11 +13,11 @@ function fakeEnv(log: string[], opts: { healthy?: boolean } = {}): RuntimeLike {
   return {
     runtimeId: "fake",
     file: { async write() {} },
-    async runCmd(_c: string, opts2: { args?: string[] }): Promise<CmdResult> {
+    async runCmd(cmd: string, opts2: { args?: string[]; background?: boolean }): Promise<CmdResult> {
       const joined = (opts2.args ?? []).join(" ");
-      if (joined.includes("nohup")) { log.push("boot"); return { success: healthy, stdout: healthy ? '{"status":"ok"}' : "", stderr: "", exitCode: healthy ? 0 : 1 }; }
-      if (joined.includes("curl -s http://127.0.0.1:3000/healthz")) return { success: true, stdout: healthy ? '{"status":"ok"}' : "dead", stderr: "", exitCode: 0 };
-      if (joined.includes("curl -s")) return { success: true, stdout: healthy ? "<h1>fixture-shop</h1>" : "", stderr: "", exitCode: 0 };
+      if (opts2.background && cmd === "python3") { log.push("boot"); return { success: true, stdout: "", stderr: "", exitCode: 0 }; }
+      if (cmd === "curl" && joined.includes("healthz")) return { success: healthy, stdout: healthy ? '{"status":"ok"}' : "", stderr: healthy ? "" : "connection refused", exitCode: healthy ? 0 : 7 };
+      if (cmd === "curl") return { success: true, stdout: healthy ? "<h1>fixture-shop</h1>" : "", stderr: "", exitCode: 0 };
       return { success: true, stdout: "", stderr: "", exitCode: 0 };
     },
     async pause() { log.push("pause"); },

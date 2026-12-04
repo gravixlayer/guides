@@ -57,6 +57,9 @@ class FakeMachine:
     def run_command(self, cmd, args=None, timeout=None):
         return Result()
 
+    def run_cmd(self, cmd, args=None, timeout=None, background=False):
+        return Result()
+
     def kill(self):
         pass
 

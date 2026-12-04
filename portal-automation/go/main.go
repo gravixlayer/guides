@@ -134,8 +134,16 @@ func fileClaim(m machine, carrier string, port int) (filedClaim, error) {
 	if err := m.writeFile("/workspace/portal/server.py", portalFixture(carrier, port)); err != nil {
 		return filedClaim{}, err
 	}
-	if _, err := m.runCmd("sh", []string{"-c", "cd /workspace/portal && (nohup python3 server.py > server.log 2>&1 &) && sleep 2"}, 20, false); err != nil {
+	// verified pattern: native background execution + curl readiness probing
+	if _, err := m.runCmd("python3", []string{"/workspace/portal/server.py"}, 0, true); err != nil {
 		return filedClaim{}, err
+	}
+	ready, err := m.runCmd("curl", []string{"-sf", "--retry", "20", "--retry-delay", "1", "--retry-connrefused", "-o", "/dev/null", fmt.Sprintf("http://127.0.0.1:%d/login", port)}, 60, false)
+	if err != nil {
+		return filedClaim{}, err
+	}
+	if !ready.success {
+		return filedClaim{}, fmt.Errorf("%s: portal never became ready", carrier)
 	}
 
 	browserID, err := m.browserOpen()
@@ -218,7 +226,7 @@ func runPortals(machines []machine) ([]filedClaim, error) {
 		wg.Add(1)
 		go func(i int, m machine) {
 			defer wg.Done()
-			c, err := fileClaim(m, carriers[i], 8080+i)
+			c, err := fileClaim(m, carriers[i], 118080+i)
 			claims[i] = c
 			errs[i] = err
 		}(i, m)

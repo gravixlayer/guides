@@ -67,8 +67,7 @@ func (s *sdkMachine) browserClick(browserID string, target elementTarget) error 
 }
 
 func (s *sdkMachine) browserClose(browserID string) error {
-	_, err := s.client.Runtime.Browser.Close(context.Background(), s.rtID, browserID)
-	return err
+	return s.client.Runtime.Browser.Close(context.Background(), s.rtID, browserID)
 }
 
 func (s *sdkMachine) kill() error {

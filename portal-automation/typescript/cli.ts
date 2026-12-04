@@ -11,11 +11,11 @@ async function main(): Promise<number> {
 
   console.log(`creating ${a.portals} portal machines — one per carrier, worked in parallel…`);
   const machines = await Promise.all(
-    Array.from({ length: a.portals }, () => gx.runtime.create({ template: "base-small" }) as unknown as Promise<any>)
+    Array.from({ length: a.portals }, () => gx.runtime.create({ template: "browser-small" }) as unknown as Promise<any>)
   );
   try {
     const claims = await Promise.all(
-      machines.map((m, i) => fileClaim(m, CARRIERS[i], 8080 + i).catch((e: unknown) => {
+      machines.map((m, i) => fileClaim(m, CARRIERS[i], 118080 + i).catch((e: unknown) => {
         console.error(`${CARRIERS[i]} failed: ${e instanceof Error ? e.message : e}`);
         return null;
       }))

@@ -25,13 +25,16 @@ class FakeEnv:
         self.file = type("F", (), {"write": lambda s, p, c: None})()
 
     def run_command(self, cmd, args=None, timeout=None):
+        return self.run_cmd(cmd, args=args, timeout=timeout)
+
+    def run_cmd(self, cmd, args=None, timeout=None, background=False):
         joined = " ".join(args or [])
-        if "nohup" in joined:
+        if background and cmd == "python3":
             self.log.append("boot")
-            return Result('{"status":"ok"}' if self.healthy else "", self.healthy)
-        if "healthz" in joined:
-            return Result('{"status":"ok"}' if self.healthy else "dead")
-        if "curl -s" in joined:
+            return Result()
+        if cmd == "python3" and "urllib" in joined:
+            if "healthz" in joined:
+                return Result('{"status":"ok"}' if self.healthy else "", self.healthy)
             return Result("<h1>fixture-shop</h1>" if self.healthy else "")
         return Result()
 
