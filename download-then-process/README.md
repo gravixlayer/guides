@@ -194,4 +194,3 @@ npm test        # unit tests: embedded portal and analyzer, run locally
 ```
 
 The portal and analyzer are original code written for this guide (MIT).
-Credits: [`CREDITS.md`](CREDITS.md).

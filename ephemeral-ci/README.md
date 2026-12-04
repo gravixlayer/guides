@@ -138,5 +138,3 @@ npm start -- --repo https://github.com/pallets/itsdangerous.git \
   --cmd "pip install -q -e . pytest freezegun && python -m pytest -q"
 npm test        # unit tests: argument parsing and input validation
 ```
-
-Credits: [`CREDITS.md`](CREDITS.md).
