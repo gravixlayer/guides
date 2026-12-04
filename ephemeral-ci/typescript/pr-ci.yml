@@ -1,7 +1,7 @@
 # Ephemeral CI: every pull request's tests run in a fresh microVM.
 #
 # Setup:
-#   1. copy main.ts from this guide to scripts/microvm-ci.ts in your repository
+#   1. copy main.ts from this guide to scripts/gravixlayer-ci.ts in your repository
 #   2. copy this file to .github/workflows/pr-ci.yml and set TEST_CMD
 #   3. add GRAVIXLAYER_API_KEY to the repository's Actions secrets
 #
@@ -38,4 +38,4 @@ jobs:
           PR_REPO: ${{ github.event.pull_request.head.repo.clone_url }}
           PR_SHA: ${{ github.event.pull_request.head.sha }}
           TEST_CMD: python -m pytest -q
-        run: npx tsx scripts/microvm-ci.ts --repo "$PR_REPO" --ref "$PR_SHA" --cmd "$TEST_CMD"
+        run: npx tsx scripts/gravixlayer-ci.ts --repo "$PR_REPO" --ref "$PR_SHA" --cmd "$TEST_CMD"

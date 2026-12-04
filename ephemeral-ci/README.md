@@ -92,7 +92,7 @@ install, which is the part a template removes.
 ## Wiring it into GitHub
 
 1. Copy [`typescript/main.ts`](typescript/main.ts) into your repository as
-   `scripts/microvm-ci.ts`. It is self-contained and MIT-licensed; copying it
+   `scripts/gravixlayer-ci.ts`. It is self-contained and MIT-licensed; copying it
    is the intended use.
 2. Copy [`typescript/pr-ci.yml`](typescript/pr-ci.yml) to
    `.github/workflows/pr-ci.yml` and set `--cmd` to your test command.
