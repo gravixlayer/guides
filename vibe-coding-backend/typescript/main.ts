@@ -58,9 +58,11 @@ export async function scaffoldAndRun(env: RuntimeLike): Promise<{ healthy: boole
   await env.file.write("/workspace/app/server.py", APP);
   // verified pattern: native background execution + curl readiness probing
   await env.runCmd("python3", { args: ["/workspace/app/server.py"], background: true } as any);
-  // readiness probing with the tool guaranteed present: python3 itself
-  const probe = "import urllib.request,time,sys\nfor _ in range(30):\n    try: print(urllib.request.urlopen('http://127.0.0.1:13000/healthz',timeout=2).read().decode()); sys.exit(0)\n    except Exception: time.sleep(1)\nsys.exit(1)";
-  const boot = await env.runCmd("python3", { args: ["-c", probe], timeout: 60 });
+  // readiness probing with the tool guaranteed present: python3 itself.
+  // the probe is a written file, not inline -c — uniform across SDKs
+  const probe = "import urllib.request, time, sys\nfor _ in range(30):\n    try:\n        print(urllib.request.urlopen(\"http://127.0.0.1:13000/healthz\", timeout=2).read().decode())\n        sys.exit(0)\n    except Exception:\n        time.sleep(1)\nsys.exit(1)\n";
+  await env.file.write("/workspace/probe.py", probe);
+  const boot = await env.runCmd("python3", { args: ["/workspace/probe.py"], timeout: 60 });
   if (!boot.success) throw new Error(`dev server failed to boot: ${boot.stderr.slice(-200)}`);
   const page = await env.runCmd("python3", { args: ["-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:13000/', timeout=5).read().decode())"], timeout: 15 });
   return { healthy: boot.stdout.includes('"ok"'), servingHtml: page.stdout.includes("fixture-shop") };

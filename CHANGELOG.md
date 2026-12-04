@@ -6,6 +6,12 @@ All notable changes to these guides are documented here. Format follows
 ## [Unreleased]
 
 ### Added
+- Ten new real-world-usecase guides, each tri-language (TypeScript, Python,
+  Go) with unit tests and live API verification: coding-agent-fleet,
+  benchmark-sweeps, data-analysis-agent, rl-training-environments,
+  portal-automation, vibe-coding-backend, workflow-code-steps,
+  signed-in-sessions, warm-environments, legacy-desktop-automation.
+  CI matrix expanded to 54 cells (18 guides x 3 languages).
 - Tri-language parity complete: all eight guides now carry TypeScript,
   Python and Go implementations with unit tests, live verification and
   per-language evidence under `results/<language>/`.
@@ -24,6 +30,14 @@ All notable changes to these guides are documented here. Format follows
   README carries tri-language reproduction blocks validated as shell.
 
 ### Fixed
+- Guest filesystem contract: root-level paths (/bench, /data, /rollout,
+  /state) are unwritable — all guides now use /workspace paths uniformly.
+- Platform services occupy port 8080 in browser-small machines — fixtures
+  moved to high ports (18080+).
+- vibe-coding-backend: the app fixture used em-dashes inside byte-string
+  literals, which is invalid Python — the server file never compiled.
+- Readiness probing is uniform `sh -c` form: args-array passing of
+  dash-prefixed curl flags behaves inconsistently across SDK languages.
 - parallel-agent-execution: fork children are bound to the client before
   use — the Python SDK's `_parse_fork_response` never binds `_client`, so
   every child operation raised "Client not initialized".

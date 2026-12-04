@@ -118,9 +118,10 @@ func startPortal(m machine) error {
 	if _, err := m.runCmd("python3", []string{"/workspace/portal.py"}, 0, true); err != nil {
 		return err
 	}
-	ready, err := m.runCmd("curl", []string{
-		"-sf", "--retry", "20", "--retry-delay", "1", "--retry-connrefused",
-		"-o", "/dev/null", fmt.Sprintf("http://127.0.0.1:%d/login", portalPort)}, 60, false)
+	if err := m.writeFile("/workspace/probe.sh", fmt.Sprintf("curl -sf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:%d/login\n", portalPort)); err != nil {
+		return err
+	}
+	ready, err := m.runCmd("sh", []string{"/workspace/probe.sh"}, 60, false)
 	if err != nil {
 		return err
 	}

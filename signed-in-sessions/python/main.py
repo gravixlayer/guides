@@ -24,9 +24,8 @@ def start_portal(machine):
     """Start the portal fixture — native background + readiness probing."""
     machine.file.write("/workspace/portal.py", PORTAL)
     machine.run_cmd("python3", args=["/workspace/portal.py"], background=True)
-    ready = machine.run_cmd("curl", args=[
-        "-sf", "--retry", "20", "--retry-delay", "1", "--retry-connrefused",
-        "-o", "/dev/null", f"http://127.0.0.1:{PORTAL_PORT}/login"], timeout=60)
+    machine.file.write("/workspace/probe.sh", f"curl -sf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:{PORTAL_PORT}/login\n")
+    ready = machine.run_cmd("sh", args=["/workspace/probe.sh"], timeout=60)
     if not ready.success:
         raise RuntimeError("portal never became ready")
 

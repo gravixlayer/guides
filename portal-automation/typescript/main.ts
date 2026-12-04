@@ -107,10 +107,9 @@ export async function fileClaim(machine: any, carrier: string, port: number): Pr
   await machine.file.write("/workspace/portal/server.py", portalFixture(carrier, port));
   // verified pattern: native background execution + curl readiness probing
   await machine.runCmd("python3", { args: ["/workspace/portal/server.py"], background: true } as any);
-  const ready = await machine.runCmd("curl", {
-    args: ["-sf", "--retry", "20", "--retry-delay", "1", "--retry-connrefused", "-o", "/dev/null", `http://127.0.0.1:${port}/login`],
-    timeout: 60,
-  });
+  // the probe is a written script, not shell quoting — uniform across SDKs
+  await machine.file.write("/workspace/probe.sh", `curl -sf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:${port}/login\n`);
+  const ready = await machine.runCmd("sh", { args: ["/workspace/probe.sh"], timeout: 60 });
   if (!ready.success) throw new Error(`${carrier}: portal never became ready`);
 
   // the verified browser contract: open() -> browserId, then every action

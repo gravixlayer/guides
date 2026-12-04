@@ -1,0 +1,4 @@
+cold create: multi-second — prepare: project tree + 50 dependency artifacts
+warm wake: 190ms — state SURVIVED pause/resume
+the economics: waking warm is dramatically faster than cold-creating — preparation not repeated
+exit: 0

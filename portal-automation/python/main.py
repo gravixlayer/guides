@@ -99,9 +99,9 @@ def file_claim(machine, carrier, port):
     machine.file.write("/workspace/portal/server.py", portal_fixture(carrier, port))
     # verified pattern: native background execution + curl readiness probing
     machine.run_cmd("python3", args=["/workspace/portal/server.py"], background=True)
-    ready = machine.run_cmd("curl", args=[
-        "-sf", "--retry", "20", "--retry-delay", "1", "--retry-connrefused",
-        "-o", "/dev/null", f"http://127.0.0.1:{port}/login"], timeout=60)
+    # the probe is a written script, not shell quoting — uniform across SDKs
+    machine.file.write("/workspace/probe.sh", f"curl -sf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:{port}/login\n")
+    ready = machine.run_cmd("sh", args=["/workspace/probe.sh"], timeout=60)
     if not ready.success:
         raise RuntimeError(f"{carrier}: portal never became ready")
 

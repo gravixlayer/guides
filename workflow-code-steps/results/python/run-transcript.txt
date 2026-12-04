@@ -1,0 +1,7 @@
+pipeline: 4 steps, each in its own isolated machine
+  ingest: ingested 4 orders
+  enrich: enriched 4 orders
+  validate: validated: 3 pass, 1 rejected
+  publish: published 3 orders totaling 260.0
+final state: 3 orders published totaling $260, rejected: ORD-3
+exit: 0 — state threaded correctly through isolated steps

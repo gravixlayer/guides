@@ -90,10 +90,8 @@ export interface MachineLike {
 export async function startPortal(machine: MachineLike): Promise<void> {
   await machine.file.write("/workspace/portal.py", PORTAL);
   await machine.runCmd("python3", { args: ["/workspace/portal.py"], background: true } as any);
-  const ready = await machine.runCmd("curl", {
-    args: ["-sf", "--retry", "20", "--retry-delay", "1", "--retry-connrefused", "-o", "/dev/null", `http://127.0.0.1:${PORTAL_PORT}/login`],
-    timeout: 60,
-  });
+  await machine.file.write("/workspace/probe.sh", `curl -sf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:${PORTAL_PORT}/login\n`);
+  const ready = await machine.runCmd("sh", { args: ["/workspace/probe.sh"], timeout: 60 });
   if (!ready.success) throw new Error("portal never became ready");
 }
 

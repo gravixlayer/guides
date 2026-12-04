@@ -12,9 +12,9 @@ async function main(): Promise<number> {
   const machine = (await gx.runtime.create({ template: "base-small" })) as unknown as MachineLike;
   try {
     console.log("enabling the display and proving physical input injection…");
-    const proof = await proveInputInjection(gx.display ?? gx.runtime.display, machine);
+    const proof = await proveInputInjection(gx.runtime.desktop, machine);
     console.log("capturing visual evidence…");
-    const visual = await captureVisualEvidence(gx.display ?? gx.runtime.display, machine);
+    const visual = await captureVisualEvidence(gx.runtime.desktop, machine);
     console.log("\n" + renderReport(proof, visual, (Date.now() - started) / 1000));
     return proof.matches && visual.differs ? 0 : 1;
   } finally {

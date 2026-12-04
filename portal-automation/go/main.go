@@ -138,7 +138,11 @@ func fileClaim(m machine, carrier string, port int) (filedClaim, error) {
 	if _, err := m.runCmd("python3", []string{"/workspace/portal/server.py"}, 0, true); err != nil {
 		return filedClaim{}, err
 	}
-	ready, err := m.runCmd("curl", []string{"-sf", "--retry", "20", "--retry-delay", "1", "--retry-connrefused", "-o", "/dev/null", fmt.Sprintf("http://127.0.0.1:%d/login", port)}, 60, false)
+	// the probe is a written script, not shell quoting — uniform across SDKs
+	if err := m.writeFile("/workspace/probe.sh", fmt.Sprintf("curl -sf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:%d/login\n", port)); err != nil {
+		return filedClaim{}, err
+	}
+	ready, err := m.runCmd("sh", []string{"/workspace/probe.sh"}, 60, false)
 	if err != nil {
 		return filedClaim{}, err
 	}

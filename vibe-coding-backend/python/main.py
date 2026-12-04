@@ -21,8 +21,9 @@ def scaffold_and_run(env):
     env.file.write("/workspace/app/server.py", APP)
     # verified pattern: native background execution + curl readiness probing
     env.run_cmd("python3", args=["/workspace/app/server.py"], background=True)
-    probe = "import urllib.request,time,sys\nfor _ in range(30):\n    try: print(urllib.request.urlopen('http://127.0.0.1:13000/healthz',timeout=2).read().decode()); sys.exit(0)\n    except Exception: time.sleep(1)\nsys.exit(1)"
-    boot = env.run_cmd("python3", args=["-c", probe], timeout=60)
+    probe = "import urllib.request, time, sys\nfor _ in range(30):\n    try:\n        print(urllib.request.urlopen(\"http://127.0.0.1:13000/healthz\", timeout=2).read().decode())\n        sys.exit(0)\n    except Exception:\n        time.sleep(1)\nsys.exit(1)\n"
+    env.file.write("/workspace/probe.py", probe)
+    boot = env.run_cmd("python3", args=["/workspace/probe.py"], timeout=60)
     if not boot.success:
         raise RuntimeError(f"dev server failed to boot: {boot.stderr[-200:]}")
     page = env.run_cmd("python3", args=["-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:13000/', timeout=5).read().decode())"], timeout=15)

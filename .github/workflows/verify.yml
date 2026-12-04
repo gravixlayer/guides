@@ -41,6 +41,36 @@ jobs:
           - { guide: human-in-the-loop, lang: typescript, args: "" }
           - { guide: human-in-the-loop, lang: python, args: "" }
           - { guide: human-in-the-loop, lang: go, args: "" }
+          - { guide: coding-agent-fleet, lang: typescript, args: "" }
+          - { guide: coding-agent-fleet, lang: python, args: "" }
+          - { guide: coding-agent-fleet, lang: go, args: "" }
+          - { guide: benchmark-sweeps, lang: typescript, args: "" }
+          - { guide: benchmark-sweeps, lang: python, args: "" }
+          - { guide: benchmark-sweeps, lang: go, args: "" }
+          - { guide: data-analysis-agent, lang: typescript, args: "" }
+          - { guide: data-analysis-agent, lang: python, args: "" }
+          - { guide: data-analysis-agent, lang: go, args: "" }
+          - { guide: rl-training-environments, lang: typescript, args: "" }
+          - { guide: rl-training-environments, lang: python, args: "" }
+          - { guide: rl-training-environments, lang: go, args: "" }
+          - { guide: portal-automation, lang: typescript, args: "" }
+          - { guide: portal-automation, lang: python, args: "" }
+          - { guide: portal-automation, lang: go, args: "" }
+          - { guide: vibe-coding-backend, lang: typescript, args: "" }
+          - { guide: vibe-coding-backend, lang: python, args: "" }
+          - { guide: vibe-coding-backend, lang: go, args: "" }
+          - { guide: workflow-code-steps, lang: typescript, args: "" }
+          - { guide: workflow-code-steps, lang: python, args: "" }
+          - { guide: workflow-code-steps, lang: go, args: "" }
+          - { guide: signed-in-sessions, lang: typescript, args: "" }
+          - { guide: signed-in-sessions, lang: python, args: "" }
+          - { guide: signed-in-sessions, lang: go, args: "" }
+          - { guide: warm-environments, lang: typescript, args: "" }
+          - { guide: warm-environments, lang: python, args: "" }
+          - { guide: warm-environments, lang: go, args: "" }
+          - { guide: legacy-desktop-automation, lang: typescript, args: "" }
+          - { guide: legacy-desktop-automation, lang: python, args: "" }
+          - { guide: legacy-desktop-automation, lang: go, args: "" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

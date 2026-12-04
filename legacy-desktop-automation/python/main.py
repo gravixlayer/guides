@@ -103,7 +103,7 @@ def main():
     print("creating the desktop machine…")
     machine = gx.runtime.create(template="base-small")
     try:
-        display = getattr(gx, "display", None) or getattr(gx.runtime, "display", None)
+        display = gx.runtime.desktop
         print("enabling the display and proving physical input injection…")
         proof = prove_input_injection(display, machine)
         print("capturing visual evidence…")

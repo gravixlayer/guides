@@ -74,8 +74,11 @@ func scaffoldAndRun(m machine) (scaffoldProof, error) {
 	if _, err := m.runCmd("python3", []string{"/workspace/app/server.py"}, 0, true); err != nil {
 		return scaffoldProof{}, err
 	}
-	probe := "import urllib.request,time,sys\nfor _ in range(30):\n    try: print(urllib.request.urlopen('http://127.0.0.1:13000/healthz',timeout=2).read().decode()); sys.exit(0)\n    except Exception: time.sleep(1)\nsys.exit(1)"
-	boot, err := m.runCmd("python3", []string{"-c", probe}, 60, false)
+	probe := "import urllib.request, time, sys\nfor _ in range(30):\n    try:\n        print(urllib.request.urlopen(\"http://127.0.0.1:13000/healthz\", timeout=2).read().decode())\n        sys.exit(0)\n    except Exception:\n        time.sleep(1)\nsys.exit(1)\n"
+	if err := m.writeFile("/workspace/probe.py", probe); err != nil {
+		return scaffoldProof{}, err
+	}
+	boot, err := m.runCmd("python3", []string{"/workspace/probe.py"}, 60, false)
 	if err != nil {
 		return scaffoldProof{}, err
 	}
