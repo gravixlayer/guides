@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { hashTree, markCleanStateProvider, modelKeyEnv, parseOptions, parsePythonVersion, selectTasks, shard, supportedPython, templateName, installProvider, collect, laneBudgetMs } from "./main.js";
+import { hashTree, markCleanStateProvider, modelKeyEnv, parseOptions, parsePythonVersion, selectTasks, shard, supportedPython, templateName, installProvider, collect, laneBudgetMs, cloneUpstream, findPython, hasUv, ensurePythonEnv, ensureTemplate, runLane, systemExec, main, type Exec } from "./main.js";
 
 const FIXTURE = { chrome: ["c2", "c1", "c3"], gimp: ["g1"], vs_code: ["v1", "v2"] };
 
@@ -200,4 +200,250 @@ test("laneBudgetMs scales with tasks and steps, generous for healthy episodes", 
   assert.equal(laneBudgetMs(1, 15), 15 * 45_000 + 300_000);
   assert.equal(laneBudgetMs(3, 15), 3 * (15 * 45_000 + 300_000));
   assert.equal(laneBudgetMs(1, 1), 345_000);
+});
+
+// ---- Orchestration coverage: every seam driven through scripted fakes ----
+
+/** A faithful fake: commands record their invocation, and the filesystem side
+ *  effects the harness depends on are reproduced — a venv creation command
+ *  really creates the venv directory, exactly as `python -m venv` would. Fakes
+ *  that skip side effects test a world that doesn't exist. */
+function fakeExec(script?: (cmd: string, args: string[]) => string | void): { x: Exec; calls: Array<{ cmd: string; args: string[]; cwd?: string }> } {
+  const calls: Array<{ cmd: string; args: string[]; cwd?: string }> = [];
+  return {
+    calls,
+    x: {
+      run: (cmd, args, cwd) => {
+        calls.push({ cmd, args, cwd });
+        if (args.includes("venv") && !args.includes("install")) mkdirSync(args[args.length - 1], { recursive: true });
+        script?.(cmd, args);
+      },
+      capture: (cmd, args, cwd) => {
+        calls.push({ cmd, args, cwd });
+        const out = script?.(cmd, args);
+        if (typeof out === "string") return out;
+        throw new Error(`${cmd}: not found`);
+      },
+    },
+  };
+}
+
+function tmp(): string {
+  return mkdtempSync(join(tmpdir(), "osw-test-"));
+}
+
+/** The minimum upstream tree main() touches: the env file with the provider
+ *  set, the factory module, and the server tree the template hash walks. */
+function fakeUpstreamTree(upstream: string): void {
+  mkdirSync(join(upstream, "desktop_env", "providers"), { recursive: true });
+  mkdirSync(join(upstream, "desktop_env", "server"), { recursive: true });
+  writeFileSync(join(upstream, "desktop_env", "server", "main.py"), "# guest server\n");
+  writeFileSync(join(upstream, "desktop_env", "desktop_env.py"), "        if self.provider_name in {\"docker\"}: pass\n");
+  writeFileSync(join(upstream, "desktop_env", "providers", "__init__.py"), "def create_vm_manager_and_provider(p, r):\n    pass\n");
+}
+
+test("systemExec capture/run round-trip a real trivial command", () => {
+  assert.equal(systemExec.capture("echo", ["hello"]), "hello");
+  systemExec.run("true", []); // exits 0 — must not throw
+  assert.throws(() => systemExec.run("false", [])); // non-zero exits propagate
+});
+
+test("cloneUpstream clones only when the tree is absent", () => {
+  const dir = tmp();
+  const f = fakeExec();
+  cloneUpstream(f.x, dir);
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(f.calls[0].args.slice(0, 2), ["clone", "--quiet"]);
+  mkdirSync(join(dir, "desktop_env"), { recursive: true });
+  cloneUpstream(f.x, dir);
+  assert.equal(f.calls.length, 1); // present — reused, no second clone
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("findPython picks the first supported interpreter and skips broken ones", () => {
+  const f = fakeExec((cmd) => {
+    if (cmd === "python3.12") throw new Error("missing");
+    if (cmd === "python3.11") return "Python 3.11.9";
+    return "Python 3.14.4";
+  });
+  assert.equal(findPython(f.x), "python3.11");
+  const none = fakeExec(() => "Python 3.9.1");
+  assert.equal(findPython(none.x), undefined);
+});
+
+test("hasUv reflects whether uv answers", () => {
+  assert.equal(hasUv(fakeExec(() => "uv 0.5.0").x), true);
+  assert.equal(hasUv(fakeExec().x), false);
+});
+
+test("ensurePythonEnv provisions with the system python when available", () => {
+  const dir = tmp();
+  const venv = join(dir, ".venv");
+  const py = join(venv, "bin", "python");
+  const f = fakeExec((cmd) => (cmd === "python3.12" ? "Python 3.12.3" : undefined));
+  ensurePythonEnv(f.x, venv, py, dir);
+  const venvCall = f.calls.find((c) => c.args.includes("venv") && c.args.includes("-m"));
+  assert.ok(venvCall && venvCall.args[0] === "-m");
+  const pip = f.calls.filter((c) => c.args.includes("install"));
+  assert.equal(pip.length, 2); // pip upgrade + requirements install
+  assert.ok(existsSync(join(venv, ".gravix-deps-installed")));
+  f.calls.length = 0;
+  ensurePythonEnv(f.x, venv, py, dir); // marker present — idempotent, nothing runs
+  assert.equal(f.calls.length, 0);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("ensurePythonEnv falls back to uv and refuses when neither exists", () => {
+  const dir = tmp();
+  const f = fakeExec((cmd, args) => (cmd === "uv" && args.includes("--version") ? "uv 0.5.0" : undefined));
+  ensurePythonEnv(f.x, join(dir, ".venv"), join(dir, ".venv", "bin", "python"), dir);
+  assert.ok(f.calls.some((c) => c.cmd === "uv" && c.args.includes("--seed")));
+  rmSync(dir, { recursive: true, force: true });
+  const none = fakeExec();
+  assert.throws(() => ensurePythonEnv(none.x, join(dir, "v2"), join(dir, "v2", "bin", "python"), dir), /need Python 3\.10–3\.12/);
+});
+
+test("ensureTemplate reuses a content-addressed template and builds a missing one", async () => {
+  const dir = tmp();
+  const reuse = fakeExec();
+  await ensureTemplate("osworld-abcd1234", reuse.x, async () => ({ templates: [{ name: "osworld-abcd1234" }] }), "py", dir);
+  assert.equal(reuse.calls.length, 0); // exists — no build
+  const missing = fakeExec();
+  await ensureTemplate("osworld-ffff0000", missing.x, async () => ({ templates: [{ name: "osworld-abcd1234" }] }), "py", dir);
+  assert.ok(missing.calls.some((c) => c.args.includes("desktop_env.providers.gravix.build_template")));
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("runLane builds the headless benchmark invocation with the lane budget", async () => {
+  const seen: Array<{ args: string[]; budget: number }> = [];
+  await runLane("evaluation_examples/gravix_lane_0.json", 3, parseOptions(["--model", "claude", "--max-steps", "10"]), 0, async (args, budget) => {
+    seen.push({ args, budget });
+  }, "/runs");
+  assert.equal(seen.length, 1);
+  assert.deepEqual(seen[0].args.slice(0, 4), ["run.py", "--provider_name", "gravix", "--headless"]);
+  assert.ok(seen[0].args.includes(join("/runs", "lane-0")));
+  assert.equal(seen[0].budget, laneBudgetMs(3, 10));
+});
+
+test("main: missing key fails before any infrastructure work", async () => {
+  const f = fakeExec();
+  await assert.rejects(main(["--verify"], {}, { x: f.x }), /GRAVIXLAYER_API_KEY is not set/);
+  assert.equal(f.calls.length, 0);
+});
+
+test("main: unknown model key requirement enforced outside verify", async () => {
+  const f = fakeExec();
+  await assert.rejects(main(["--model", "gpt-4o"], { GRAVIXLAYER_API_KEY: "k" }, { x: f.x }), /needs OPENAI_API_KEY/);
+  assert.equal(f.calls.length, 0);
+});
+
+test("main --verify drives the full infrastructure chain in order", async () => {
+  const dir = tmp();
+  const upstream = join(dir, "_upstream");
+  const results = join(dir, "results");
+  fakeUpstreamTree(upstream);
+  const f = fakeExec((cmd) => {
+    if (cmd === "python3.12") return "Python 3.12.3";
+    if (cmd === "uv") throw new Error("no uv");
+    return undefined;
+  });
+  const venv = join(dir, ".venv");
+  await main(["--verify"], { GRAVIXLAYER_API_KEY: "k" }, {
+    x: f.x,
+    listTemplates: async () => ({ templates: [{ name: "placeholder" }] }),
+    upstream,
+    venv,
+    py: join(venv, "bin", "python"),
+    runs: join(dir, "runs"),
+    results,
+  });
+  const smoke = f.calls.find((c) => c.args.includes("desktop_env.providers.gravix.smoke_test"));
+  const verifyTasks = f.calls.find((c) => c.args.some((a) => a.includes("gravix_verify_tasks.py")));
+  assert.ok(smoke && verifyTasks, "verify runs the smoke test then the task verification");
+  assert.ok(f.calls.indexOf(smoke!) < f.calls.indexOf(verifyTasks!));
+  assert.equal(process.env.GRAVIX_OSWORLD_TEMPLATE !== undefined, true); // the template name is resolved once, here
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("main: template build invoked when the content-addressed name is absent", async () => {
+  const dir = tmp();
+  const upstream = join(dir, "_upstream");
+  fakeUpstreamTree(upstream);
+  const f = fakeExec((cmd) => (cmd === "python3.12" ? "Python 3.12.3" : undefined));
+  await main(["--verify"], { GRAVIXLAYER_API_KEY: "k" }, {
+    x: f.x,
+    listTemplates: async () => ({ templates: [] }), // nothing exists — must build
+    upstream,
+    venv: join(dir, ".venv"),
+    py: join(dir, ".venv", "bin", "python"),
+    runs: join(dir, "runs"),
+    results: join(dir, "results"),
+  });
+  assert.ok(f.calls.some((c) => c.args.includes("desktop_env.providers.gravix.build_template")));
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("main: benchmark lane run shards, cleans, and writes the summary", async () => {
+  const dir = tmp();
+  const upstream = join(dir, "_upstream");
+  const runs = join(dir, "runs");
+  const results = join(dir, "results");
+  mkdirSync(join(upstream, "evaluation_examples"), { recursive: true });
+  writeFileSync(join(upstream, "evaluation_examples", "test_all.json"), JSON.stringify(FIXTURE));
+  fakeUpstreamTree(upstream);
+  // a stale lane tree — the clean must remove it before lanes run
+  mkdirSync(join(runs, "lane-stale"), { recursive: true });
+  const f = fakeExec((cmd) => {
+    if (cmd === "python3.12") return "Python 3.12.3";
+    if (cmd === "git") return "deadbeef1234";
+    return undefined;
+  });
+  const laneMetas: string[] = [];
+  await main(["--domain", "chrome", "--tasks", "2", "--envs", "2"], { GRAVIXLAYER_API_KEY: "k", OPENAI_API_KEY: "x" }, {
+    x: f.x,
+    listTemplates: async () => ({ templates: [{ name: process.env.GRAVIX_OSWORLD_TEMPLATE ?? "" }] }),
+    upstream,
+    venv: join(dir, ".venv"),
+    py: join(dir, ".venv", "bin", "python"),
+    runs,
+    results,
+    spawn: async () => { laneMetas.push("lane"); },
+  });
+  assert.equal(laneMetas.length, 2); // two shards, two lanes
+  assert.equal(existsSync(join(runs, "lane-stale")), false); // stale results cleaned
+  assert.ok(existsSync(join(upstream, "evaluation_examples", "gravix_lane_0.json"))); // lane meta written
+  assert.ok(existsSync(join(results, "summary.json"))); // summary collected
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("main --clean removes the upstream tree and stops", async () => {
+  const dir = tmp();
+  const upstream = join(dir, "_upstream");
+  mkdirSync(join(upstream, "desktop_env"), { recursive: true });
+  const f = fakeExec();
+  await main(["--clean"], { GRAVIXLAYER_API_KEY: "k" }, { x: f.x, upstream });
+  assert.equal(existsSync(upstream), false);
+  assert.equal(f.calls.length, 0); // no clone, no install — clean is pure teardown
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("main: empty selection for an unknown domain is a hard error", async () => {
+  const dir = tmp();
+  const upstream = join(dir, "_upstream");
+  mkdirSync(join(upstream, "evaluation_examples"), { recursive: true });
+  writeFileSync(join(upstream, "evaluation_examples", "test_all.json"), JSON.stringify(FIXTURE));
+  fakeUpstreamTree(upstream);
+  const f = fakeExec((cmd) => (cmd === "python3.12" ? "Python 3.12.3" : undefined));
+  await assert.rejects(
+    main(["--domain", "nonexistent"], { GRAVIXLAYER_API_KEY: "k", OPENAI_API_KEY: "x" }, {
+      x: f.x,
+      listTemplates: async () => ({ templates: [{ name: process.env.GRAVIX_OSWORLD_TEMPLATE ?? "" }] }),
+      upstream,
+      venv: join(dir, ".venv"),
+      py: join(dir, ".venv", "bin", "python"),
+      runs: join(dir, "runs"),
+      results: join(dir, "results"),
+    }),
+    /no tasks selected/);
+  rmSync(dir, { recursive: true, force: true });
 });

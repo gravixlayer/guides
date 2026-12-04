@@ -121,20 +121,31 @@ export function shard(selection: Record<string, string[]>, lanes: number): Recor
   return shards;
 }
 
-/** Run a step with its output streamed — long steps (dependency install,
+/** Subprocess execution is the harness's one external seam: every git clone,
+ *  pip install, benchmark lane and smoke test flows through this interface.
+ *  Production uses the real implementation; tests inject a scripted fake and
+ *  the orchestration becomes unit-testable without git, pip, or a cloud
+ *  account. */
+export interface Exec {
+  run(cmd: string, args: string[], cwd?: string): void;
+  capture(cmd: string, args: string[], cwd?: string): string;
+}
+
+/** The production seam. `run` streams output — long steps (dependency install,
  *  template build, the benchmark itself) show progress as it happens. */
-function run(cmd: string, args: string[], cwd?: string): void {
-  console.log(`+ ${cmd} ${args.join(" ")}`);
-  execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: process.env });
-}
+export const systemExec: Exec = {
+  run(cmd, args, cwd) {
+    console.log(`+ ${cmd} ${args.join(" ")}`);
+    execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: process.env });
+  },
+  capture(cmd, args, cwd) {
+    return execFileSync(cmd, args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "inherit"] }).trim();
+  },
+};
 
-function capture(cmd: string, args: string[], cwd?: string): string {
-  return execFileSync(cmd, args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "inherit"] }).trim();
-}
-
-function cloneUpstream(): void {
-  if (existsSync(join(UPSTREAM, "desktop_env"))) return console.log("upstream OSWorld: present, reusing");
-  run("git", ["clone", "--quiet", "--depth", "1", OSWORLD_REPO, UPSTREAM]);
+export function cloneUpstream(x: Exec = systemExec, upstream = UPSTREAM): void {
+  if (existsSync(join(upstream, "desktop_env"))) return console.log("upstream OSWorld: present, reusing");
+  x.run("git", ["clone", "--quiet", "--depth", "1", OSWORLD_REPO, upstream]);
 }
 
 /** The benchmark's environment keeps an allowlist of providers whose
@@ -200,10 +211,10 @@ def create_vm_manager_and_provider(provider_name: str, region: str, use_proxy: b
   console.log("provider installed and registered");
 }
 
-function findPython(): string | undefined {
+export function findPython(x: Exec = systemExec): string | undefined {
   for (const bin of ["python3.12", "python3.11", "python3.10", "python3"]) {
     try {
-      const v = parsePythonVersion(capture(bin, ["--version"]));
+      const v = parsePythonVersion(x.capture(bin, ["--version"]));
       if (v && supportedPython(v)) return bin;
     } catch {
       // not installed — try the next candidate
@@ -212,9 +223,9 @@ function findPython(): string | undefined {
   return undefined;
 }
 
-function hasUv(): boolean {
+export function hasUv(x: Exec = systemExec): boolean {
   try {
-    execFileSync("uv", ["--version"], { stdio: "ignore" });
+    x.capture("uv", ["--version"]);
     return true;
   } catch {
     return false;
@@ -223,26 +234,34 @@ function hasUv(): boolean {
 
 /** A dedicated virtualenv: the benchmark pins torch and friends to versions
  *  that need Python 3.10–3.12, and modern distros forbid system-wide pip. */
-function ensurePythonEnv(): void {
-  const marker = join(VENV, ".gravix-deps-installed");
+export function ensurePythonEnv(x: Exec = systemExec, venv = VENV, py = PY, upstream = UPSTREAM): void {
+  const marker = join(venv, ".gravix-deps-installed");
   if (existsSync(marker)) return console.log("python environment: present, reusing");
-  if (!existsSync(PY)) {
-    const base = findPython();
-    if (base) run(base, ["-m", "venv", VENV]);
-    else if (hasUv()) run("uv", ["venv", "--seed", "--python", "3.12", VENV]);
+  if (!existsSync(py)) {
+    const base = findPython(x);
+    if (base) x.run(base, ["-m", "venv", venv]);
+    else if (hasUv(x)) x.run("uv", ["venv", "--seed", "--python", "3.12", venv]);
     else throw new Error("need Python 3.10–3.12 on PATH, or uv (https://docs.astral.sh/uv/) to provision it");
   }
-  run(PY, ["-m", "pip", "install", "--quiet", "--upgrade", "pip"]);
-  run(PY, ["-m", "pip", "install", "--quiet", "-r", "requirements.txt", "gravixlayer"], UPSTREAM);
+  x.run(py, ["-m", "pip", "install", "--quiet", "--upgrade", "pip"]);
+  x.run(py, ["-m", "pip", "install", "--quiet", "-r", "requirements.txt", "gravixlayer"], upstream);
   writeFileSync(marker, "ok\n");
   console.log("python environment: ready");
 }
 
-async function ensureTemplate(template: string): Promise<void> {
-  const { templates } = await new GravixLayer().templates.list();
+export type ListTemplates = () => Promise<{ templates: Array<{ name: string }> }>;
+
+export async function ensureTemplate(
+  template: string,
+  x: Exec = systemExec,
+  listTemplates: ListTemplates = () => new GravixLayer().templates.list(),
+  py = PY,
+  upstream = UPSTREAM,
+): Promise<void> {
+  const { templates } = await listTemplates();
   if (templates.some((t) => t.name === template)) return console.log(`template ${template}: exists, reusing`);
   console.log(`template ${template}: building — the one slow step, reused until the content changes`);
-  run(PY, ["-m", "desktop_env.providers.gravix.build_template", "--name", template], UPSTREAM);
+  x.run(py, ["-m", "desktop_env.providers.gravix.build_template", "--name", template], upstream);
 }
 
 /** Wall-clock budget for one episode: a healthy step is seconds, so 45s per
@@ -254,14 +273,12 @@ export function laneBudgetMs(taskCount: number, maxSteps: number): number {
   return taskCount * (maxSteps * 45_000 + 300_000);
 }
 
-function runLane(meta: string, taskCount: number, o: Options, lane: number): Promise<void> {
-  const args = [
-    "run.py", "--provider_name", "gravix", "--headless",
-    "--test_all_meta_path", meta, "--model", o.model, "--observation_type", o.observation,
-    "--max_steps", String(o.maxSteps), "--result_dir", join(RUNS, `lane-${lane}`),
-  ];
-  const budget = laneBudgetMs(taskCount, o.maxSteps);
-  return new Promise((resolve, reject) => {
+/** The asynchronous half of the subprocess seam: a lane process that pipes
+ *  output through and resolves on exit, tolerating the budget SIGTERM. */
+export type SpawnLane = (args: string[], budgetMs: number, meta: string) => Promise<void>;
+
+export const systemSpawnLane: SpawnLane = (args, budget, meta) =>
+  new Promise((resolve, reject) => {
     const child = execFile(PY, args, { cwd: UPSTREAM, env: process.env, maxBuffer: 1 << 30, timeout: budget }, (err) => {
       if (err?.signal === "SIGTERM" || (err?.killed && !err.code))
         return console.log(`${meta}: lane exceeded its ${Math.round(budget / 60000)}min budget — killed; unfinished tasks are unscored`);
@@ -270,11 +287,19 @@ function runLane(meta: string, taskCount: number, o: Options, lane: number): Pro
     child.stdout?.pipe(process.stdout);
     child.stderr?.pipe(process.stderr);
   });
+
+export function runLane(meta: string, taskCount: number, o: Options, lane: number, spawn: SpawnLane = systemSpawnLane, runs = RUNS): Promise<void> {
+  const args = [
+    "run.py", "--provider_name", "gravix", "--headless",
+    "--test_all_meta_path", meta, "--model", o.model, "--observation_type", o.observation,
+    "--max_steps", String(o.maxSteps), "--result_dir", join(runs, `lane-${lane}`),
+  ];
+  return spawn(args, laneBudgetMs(taskCount, o.maxSteps), meta);
 }
 
 /** Walk <result_dir>/<action_space>/<observation>/<model>/<domain>/<task>/ —
  *  the benchmark writes result.txt, recording.mp4 and traj.jsonl per task. */
-export function collect(o: Options, runs = RUNS, results = RESULTS, upstreamCommit?: string): Record<string, unknown> {
+export function collect(o: Options, runs = RUNS, results = RESULTS, upstreamCommit?: string, x: Exec = systemExec, upstream = UPSTREAM): Record<string, unknown> {
   const videos = join(results, "videos");
   mkdirSync(videos, { recursive: true });
   const scores: Record<string, number> = {};
@@ -306,49 +331,71 @@ export function collect(o: Options, runs = RUNS, results = RESULTS, upstreamComm
     tasks_scored: scored.length,
     success_rate: scored.length ? Number((scored.reduce((a, b) => a + b, 0) / scored.length).toFixed(4)) : null,
     recordings: recorded,
-    upstream_commit: upstreamCommit ?? capture("git", ["rev-parse", "HEAD"], UPSTREAM),
+    upstream_commit: upstreamCommit ?? x.capture("git", ["rev-parse", "HEAD"], upstream),
     ran_at: new Date().toISOString(),
     scores,
   };
 }
 
-async function main(): Promise<void> {
-  if (!process.env.GRAVIXLAYER_API_KEY) throw new Error("GRAVIXLAYER_API_KEY is not set — the one required infrastructure secret.");
-  const o = parseOptions(process.argv.slice(2));
+/** The filesystem roots and external seams main() orchestrates over — every
+ *  default is the production value, so the real entrypoint passes nothing and
+ *  tests pass temp trees with scripted fakes. */
+export interface MainDeps {
+  x?: Exec;
+  spawn?: SpawnLane;
+  listTemplates?: ListTemplates;
+  upstream?: string;
+  venv?: string;
+  py?: string;
+  runs?: string;
+  results?: string;
+}
+
+export async function main(argv: string[] = process.argv.slice(2), env: NodeJS.ProcessEnv = process.env, deps: MainDeps = {}): Promise<void> {
+  const x = deps.x ?? systemExec;
+  const spawn = deps.spawn ?? systemSpawnLane;
+  const upstream = deps.upstream ?? UPSTREAM;
+  const venv = deps.venv ?? VENV;
+  const py = deps.py ?? PY;
+  const runs = deps.runs ?? RUNS;
+  const results = deps.results ?? RESULTS;
+
+  if (!env.GRAVIXLAYER_API_KEY) throw new Error("GRAVIXLAYER_API_KEY is not set — the one required infrastructure secret.");
+  const o = parseOptions(argv);
   if (o.clean) {
-    rmSync(UPSTREAM, { recursive: true, force: true });
+    rmSync(upstream, { recursive: true, force: true });
     return console.log("upstream clone and virtualenv removed; the template is server-side and kept");
   }
   const keyEnv = modelKeyEnv(o.model);
-  if (!o.verify && keyEnv && !process.env[keyEnv])
+  if (!o.verify && keyEnv && !env[keyEnv])
     throw new Error(`model ${o.model} needs ${keyEnv} — the benchmark's agent calls the model directly. Run --verify to check the infrastructure without one.`);
 
-  mkdirSync(RESULTS, { recursive: true });
-  cloneUpstream();
-  installProvider();
+  mkdirSync(results, { recursive: true });
+  cloneUpstream(x, upstream);
+  installProvider(upstream);
   // Content-addressed unless the operator pinned a name explicitly. Every
   // child (template build, smoke test, benchmark lanes) resolves the
   // template from this variable — set it once, here.
   const template = TEMPLATE_OVERRIDE ?? templateName(
-    join(UPSTREAM, "desktop_env", "providers", "gravix"),
-    join(UPSTREAM, "desktop_env", "server"),
+    join(upstream, "desktop_env", "providers", "gravix"),
+    join(upstream, "desktop_env", "server"),
   );
   process.env.GRAVIX_OSWORLD_TEMPLATE = template;
-  ensurePythonEnv();
-  await ensureTemplate(template);
+  ensurePythonEnv(x, venv, py, upstream);
+  await ensureTemplate(template, x, deps.listTemplates ?? (() => new GravixLayer().templates.list()), py, upstream);
 
   if (o.verify) {
     // 1. Provider lifecycle: allocate → start → screenshot → accessibility
     //    tree → snapshot revert onto a fresh runtime → kill.
-    run(PY, ["-m", "desktop_env.providers.gravix.smoke_test"], UPSTREAM);
+    x.run(py, ["-m", "desktop_env.providers.gravix.smoke_test"], upstream);
     // 2. Real tasks through the benchmark's own environment and evaluator,
     //    recorded: no-op (expect 0), scripted completion (expect 1),
     //    infeasible answered FAIL (expect 1).
-    run(PY, ["gravix_verify_tasks.py", join(RESULTS, "verify")], UPSTREAM);
+    x.run(py, ["gravix_verify_tasks.py", join(results, "verify")], upstream);
     return console.log("verify: infrastructure OK — results/verify/");
   }
 
-  const all = JSON.parse(readFileSync(join(UPSTREAM, "evaluation_examples", "test_all.json"), "utf-8")) as Record<string, string[]>;
+  const all = JSON.parse(readFileSync(join(upstream, "evaluation_examples", "test_all.json"), "utf-8")) as Record<string, string[]>;
   const selection = selectTasks(all, o.tasks, o.domain);
   if (!Object.keys(selection).length) throw new Error(`no tasks selected — unknown --domain ${JSON.stringify(o.domain)}`);
   // Upstream's runner treats any existing result in a lane's result_dir as a
@@ -356,23 +403,16 @@ async function main(): Promise<void> {
   // one run — without a clean tree a re-run of the same tasks executes zero
   // episodes and collect() re-merges the previous run's artifacts as if they
   // were new. (The merged outputs under results/ are never inputs to this.)
-  rmSync(RUNS, { recursive: true, force: true });
+  rmSync(runs, { recursive: true, force: true });
   const lanes = shard(selection, o.envs);
   console.log(`selection: ${JSON.stringify(selection)} across ${lanes.length} lane(s)`);
   await Promise.all(lanes.map((s, i) => {
     const meta = join("evaluation_examples", `gravix_lane_${i}.json`);
-    writeFileSync(join(UPSTREAM, meta), `${JSON.stringify(s, null, 2)}\n`);
-    return runLane(meta, Object.values(s).flat().length, o, i);
+    writeFileSync(join(upstream, meta), `${JSON.stringify(s, null, 2)}\n`);
+    return runLane(meta, Object.values(s).flat().length, o, i, spawn, runs);
   }));
 
-  const summary = collect(o);
-  writeFileSync(join(RESULTS, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+  const summary = collect(o, runs, results, undefined, x, upstream);
+  writeFileSync(join(results, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   console.log(`summary: ${JSON.stringify({ ...summary, scores: undefined })}`);
-}
-
-if (import.meta.url === `file://${process.argv[1]}`) {
-  main().catch((e: unknown) => {
-    console.error(`error: ${e instanceof Error ? e.message : String(e)}`);
-    process.exit(1);
-  });
 }
