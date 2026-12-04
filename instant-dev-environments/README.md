@@ -89,10 +89,20 @@ Reading the curve's shape:
 ## Reproduction
 
 ```bash
+git clone https://github.com/gravixlayer/guides.git
+cd guides/instant-dev-environments
 export GRAVIXLAYER_API_KEY=...     # the only secret — app.gravixlayer.ai
-npm start                          # bake once, 3 cold + 3 warm, median table
-npm start -- --iterations 5        # tighter distributions
-npm test                           # lifecycle, cleanup-on-failure, rendering
+
+# typescript
+(cd typescript && npm install && npm start)  # bake once, 3 cold + 3 warm, median table
+(cd typescript && npm start -- --iterations 5)  # tighter distributions
+(cd typescript && npm test)  # lifecycle, cleanup-on-failure, rendering
+
+# python — same guide, same evidence
+(cd python && pip install -r requirements.txt && python3 main.py)
+
+# go — same guide, same evidence
+(cd go && go run .)
 ```
 
 The verifier destroys everything it creates — machines and the snapshot —

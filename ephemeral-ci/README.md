@@ -129,12 +129,20 @@ other permission.
 
 ```bash
 git clone https://github.com/gravixlayer/guides.git
-cd guides/ephemeral-ci/typescript
-export GRAVIXLAYER_API_KEY=...
-npm install
-npm start -- --demo
-npm start -- --repo https://github.com/pallets/itsdangerous.git \
+cd guides/ephemeral-ci
+export GRAVIXLAYER_API_KEY=...     # the only secret — app.gravixlayer.ai
+
+# typescript
+(cd typescript && npm install)
+(cd typescript && npm start -- --demo)
+(cd typescript && npm start -- --repo https://github.com/pallets/itsdangerous.git \
   --ref 672971d66a2ef9f85151e53283113f33d642dabd \
-  --cmd "pip install -q -e . pytest freezegun && python -m pytest -q"
-npm test        # unit tests: argument parsing and input validation
+  --cmd "pip install -q -e . pytest freezegun && python -m pytest -q")
+(cd typescript && npm test)  # unit tests: argument parsing and input validation
+
+# python — same guide, same evidence
+(cd python && pip install -r requirements.txt && python3 main.py --demo)
+
+# go — same guide, same evidence
+(cd go && go run . --demo)
 ```

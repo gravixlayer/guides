@@ -81,10 +81,20 @@ process did not checkpoint, restart, or reconnect. It simply never knew.
 ## Reproduction
 
 ```bash
+git clone https://github.com/gravixlayer/guides.git
+cd guides/pause-resume-agents
 export GRAVIXLAYER_API_KEY=...     # the only secret — app.gravixlayer.ai
-npm start                          # the proof, ~30 seconds end to end
-npm start -- --pause-seconds 60    # longer freeze, same proof shape
-npm test                           # 7 tests including adversarial-log rejection
+
+# typescript
+(cd typescript && npm install && npm start)  # the proof, ~30 seconds end to end
+(cd typescript && npm start -- --pause-seconds 60)  # longer freeze, same proof shape
+(cd typescript && npm test)  # including adversarial-log rejection
+
+# python — same guide, same evidence
+(cd python && pip install -r requirements.txt && python3 main.py)
+
+# go — same guide, same evidence
+(cd go && go run .)
 ```
 
 The verifier exits non-zero if either condition fails — the proof is

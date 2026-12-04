@@ -95,9 +95,19 @@ resolves it — a suite that only ever passes proves nothing.
 ## Reproduction
 
 ```bash
+git clone https://github.com/gravixlayer/guides.git
+cd guides/ui-testing-ci
 export GRAVIXLAYER_API_KEY=...     # the only secret — app.gravixlayer.ai
-npm start                          # both check runs plus screenshot evidence
-npm test                           # 6 tests — suite logic, lifecycle, cleanup
+
+# typescript
+(cd typescript && npm install && npm start)  # both check runs plus screenshot evidence
+(cd typescript && npm test)  # suite logic, lifecycle, cleanup
+
+# python — same guide, same evidence
+(cd python && pip install -r requirements.txt && python3 main.py)
+
+# go — same guide, same evidence
+(cd go && go run .)
 ```
 
 Everything is destroyed afterwards, with cleanup failures surfaced rather

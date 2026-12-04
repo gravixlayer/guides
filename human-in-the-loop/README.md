@@ -99,9 +99,19 @@ the human in the loop; nothing about the run was simulated.
 ## Reproduction
 
 ```bash
+git clone https://github.com/gravixlayer/guides.git
+cd guides/human-in-the-loop
 export GRAVIXLAYER_API_KEY=...     # the only secret — app.gravixlayer.ai
-npm start                          # the machine-checked contract proof
-npm test                           # 4 tests — verdict logic, transition order, cleanup
+
+# typescript
+(cd typescript && npm install && npm start)  # the machine-checked contract proof
+(cd typescript && npm test)  # verdict logic, transition order, cleanup
+
+# python — same guide, same evidence
+(cd python && pip install -r requirements.txt && python3 main.py)
+
+# go — same guide, same evidence
+(cd go && go run .)
 ```
 
 Everything is destroyed afterwards, with cleanup failures surfaced rather

@@ -124,10 +124,20 @@ the curve in your favor:
 ## Reproduction
 
 ```bash
-export GRAVIXLAYER_API_KEY=...   # the only secret — get one at app.gravixlayer.ai
-npm start                        # the full sweep: 1, 2, 5, 10 workers
-npm start -- --shards 10 --fanout 1,5,10 --rounds 2000000
-npm test                         # 10 tests, injected fakes, no network
+git clone https://github.com/gravixlayer/guides.git
+cd guides/parallel-agent-execution
+export GRAVIXLAYER_API_KEY=...     # the only secret — app.gravixlayer.ai
+
+# typescript
+(cd typescript && npm install && npm start)  # the full sweep: 1, 2, 5, 10 workers
+(cd typescript && npm start -- --shards 10 --fanout 1,5,10 --rounds 2000000)
+(cd typescript && npm test)  # injected fakes, no network
+
+# python — same guide, same evidence
+(cd python && pip install -r requirements.txt && python3 main.py)
+
+# go — same guide, same evidence
+(cd go && go run .)
 ```
 
 `--rounds` tunes the per-shard work quantum; `--fanout` accepts up to 100

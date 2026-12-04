@@ -256,10 +256,19 @@ varies; read results accordingly.
 ## Reproduction and citation
 
 ```bash
-git clone --depth 1 --filter=blob:none --sparse https://github.com/gravixlayer/guides.git
-cd guides && git sparse-checkout set osworld-evaluation && cd osworld-evaluation/typescript
-export GRAVIXLAYER_API_KEY=...
-npm install && npm start -- --domain chrome
+git clone https://github.com/gravixlayer/guides.git
+cd guides/osworld-evaluation
+export GRAVIXLAYER_API_KEY=...     # the only secret — app.gravixlayer.ai
+
+# typescript
+(cd typescript && npm install && npm start -- --verify)  # infrastructure check, no model key
+(cd typescript && npm start -- --domain chrome)  # benchmark run — needs the model's key
+
+# python — same guide, same evidence
+(cd python && pip install -r requirements.txt && python3 main.py --verify)
+
+# go — same guide, same evidence
+(cd go && go run . --verify)
 ```
 
 OSWorld is the work of the XLANG Lab and collaborators:

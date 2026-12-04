@@ -187,10 +187,18 @@ The gap between this demo and production is configuration, not architecture:
 
 ```bash
 git clone https://github.com/gravixlayer/guides.git
-cd guides/download-then-process/typescript
-export GRAVIXLAYER_API_KEY=...
-npm install && npm start
-npm test        # unit tests: embedded portal and analyzer, run locally
+cd guides/download-then-process
+export GRAVIXLAYER_API_KEY=...     # the only secret — app.gravixlayer.ai
+
+# typescript
+(cd typescript && npm install && npm start)
+(cd typescript && npm test)  # unit tests: embedded portal and analyzer, run locally
+
+# python — same guide, same evidence
+(cd python && pip install -r requirements.txt && python3 main.py)
+
+# go — same guide, same evidence
+(cd go && go run .)
 ```
 
 The portal and analyzer are original code written for this guide (MIT).

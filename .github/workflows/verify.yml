@@ -13,18 +13,34 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The CI command is the one-key contract per guide. OSWorld runs its
-        # no-model verification: a benchmark run needs a model key, which is
-        # the caller's parameter, not infrastructure. python/go ports land
+        # The CI command is the one-key contract per guide, per language.
+        # OSWorld runs its no-model verification: a benchmark run needs a
+        # model key, which is the caller's parameter, not infrastructure.
         include:
           - { guide: osworld-evaluation, lang: typescript, args: "--verify" }
+          - { guide: osworld-evaluation, lang: python, args: "--verify" }
+          - { guide: osworld-evaluation, lang: go, args: "--verify" }
           - { guide: ephemeral-ci, lang: typescript, args: "--ci" }
+          - { guide: ephemeral-ci, lang: python, args: "--ci" }
+          - { guide: ephemeral-ci, lang: go, args: "--ci" }
           - { guide: download-then-process, lang: typescript, args: "" }
+          - { guide: download-then-process, lang: python, args: "" }
+          - { guide: download-then-process, lang: go, args: "" }
           - { guide: parallel-agent-execution, lang: typescript, args: "" }
+          - { guide: parallel-agent-execution, lang: python, args: "" }
+          - { guide: parallel-agent-execution, lang: go, args: "" }
           - { guide: pause-resume-agents, lang: typescript, args: "" }
+          - { guide: pause-resume-agents, lang: python, args: "" }
+          - { guide: pause-resume-agents, lang: go, args: "" }
           - { guide: instant-dev-environments, lang: typescript, args: "" }
+          - { guide: instant-dev-environments, lang: python, args: "" }
+          - { guide: instant-dev-environments, lang: go, args: "" }
           - { guide: ui-testing-ci, lang: typescript, args: "" }
+          - { guide: ui-testing-ci, lang: python, args: "" }
+          - { guide: ui-testing-ci, lang: go, args: "" }
           - { guide: human-in-the-loop, lang: typescript, args: "" }
+          - { guide: human-in-the-loop, lang: python, args: "" }
+          - { guide: human-in-the-loop, lang: go, args: "" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,17 +49,48 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Unit tests (coverage-gated floor)
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - name: Unit tests — typescript (coverage-gated floor)
+        if: matrix.lang == 'typescript'
         run: |
           cd ${{ matrix.guide }}/${{ matrix.lang }}
           npm install
           npm test
-      - name: Run guide end-to-end (one-key contract)
+      - name: Unit tests — python
+        if: matrix.lang == 'python'
+        run: |
+          cd ${{ matrix.guide }}/${{ matrix.lang }}
+          pip install -r requirements.txt
+          python3 -m pytest main_test.py -q
+      - name: Unit tests — go
+        if: matrix.lang == 'go'
+        run: |
+          cd ${{ matrix.guide }}/${{ matrix.lang }}
+          go vet ./...
+          go test ./...
+      - name: Run guide end-to-end — typescript (one-key contract)
+        if: matrix.lang == 'typescript'
         env:
           GRAVIXLAYER_API_KEY: ${{ secrets.GRAVIXLAYER_API_KEY }}
         run: |
           cd ${{ matrix.guide }}/${{ matrix.lang }}
           npx tsx main.ts ${{ matrix.args }} 2>&1 | tee run.log
+      - name: Run guide end-to-end — python (one-key contract)
+        if: matrix.lang == 'python'
+        env:
+          GRAVIXLAYER_API_KEY: ${{ secrets.GRAVIXLAYER_API_KEY }}
+        run: |
+          cd ${{ matrix.guide }}/${{ matrix.lang }}
+          python3 main.py ${{ matrix.args }} 2>&1 | tee run.log
+      - name: Run guide end-to-end — go (one-key contract)
+        if: matrix.lang == 'go'
+        env:
+          GRAVIXLAYER_API_KEY: ${{ secrets.GRAVIXLAYER_API_KEY }}
+        run: |
+          cd ${{ matrix.guide }}/${{ matrix.lang }}
+          go run . ${{ matrix.args }} 2>&1 | tee run.log
       - name: Publish results artifact
         if: always()
         uses: actions/upload-artifact@v4
