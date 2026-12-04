@@ -27,11 +27,11 @@ function fakeMachine(log: string[], opts: { confirmation?: string } = {}): any {
       return { success: true, stdout: "", stderr: "", exitCode: 0 };
     },
     browser: {
-      async start() { log.push("browser:start"); },
-      async navigate(url: string) { log.push(`nav:${url}`); },
-      async type(sel: string, text: string) { log.push(`type:${sel}=${text}`); },
-      async click(sel: string) { log.push(`click:${sel}`); },
-      async evaluate() { return confirmation; },
+      async open() { log.push("browser:open"); return { browserId: "b1" }; },
+      async navigate(bid: string, url: string) { log.push(`nav:${url}`); },
+      async fill(bid: string, target: { by: string; value: string }, opts2: { text: string }) { log.push(`type:${target.value}=${opts2.text}`); },
+      async click(bid: string, target: { by: string; value: string }) { log.push(`click:${target.value}`); },
+      async evaluate() { return { value: confirmation }; },
       async close() { log.push("browser:close"); },
     },
     async kill() { log.push("kill"); },

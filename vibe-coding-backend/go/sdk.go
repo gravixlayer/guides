@@ -32,13 +32,11 @@ func (s *sdkMachine) runCmd(command string, args []string, timeoutSeconds int) (
 }
 
 func (s *sdkMachine) pause() error {
-	_, err := s.client.Runtime.Pause(context.Background(), s.rtID)
-	return err
+	return s.client.Runtime.Pause(context.Background(), s.rtID)
 }
 
 func (s *sdkMachine) resume() error {
-	_, err := s.client.Runtime.Resume(context.Background(), s.rtID)
-	return err
+	return s.client.Runtime.Resume(context.Background(), s.rtID)
 }
 
 func (s *sdkMachine) kill() error {

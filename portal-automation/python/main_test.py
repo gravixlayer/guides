@@ -23,22 +23,23 @@ class FakeBrowser:
     def __init__(self, log, confirmation="ABC123DEF456"):
         self.log, self.confirmation = log, confirmation
 
-    def start(self):
-        self.log.append("browser:start")
+    def open(self, headless=True):
+        self.log.append("browser:open")
+        return {"browser_id": "b1"}
 
-    def navigate(self, url):
+    def navigate(self, bid, url):
         self.log.append(f"nav:{url}")
 
-    def type(self, sel, text):
-        self.log.append(f"type:{sel}={text}")
+    def fill(self, bid, target, text=""):
+        self.log.append(f"type:{target['value']}={text}")
 
-    def click(self, sel):
-        self.log.append(f"click:{sel}")
+    def click(self, bid, target):
+        self.log.append(f"click:{target['value']}")
 
-    def evaluate(self, expr):
+    def evaluate(self, bid, expr):
         return {"value": self.confirmation}
 
-    def close(self):
+    def close(self, bid):
         self.log.append("browser:close")
 
 

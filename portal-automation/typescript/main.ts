@@ -107,30 +107,36 @@ export async function fileClaim(machine: any, carrier: string, port: number): Pr
   await machine.file.write("/workspace/portal/server.py", portalFixture(carrier, port));
   await machine.runCmd("sh", { args: ["-c", `cd /workspace/portal && (nohup python3 server.py > server.log 2>&1 &) && sleep 2`], timeout: 20 });
 
-  const browser = machine.browser;
-  await browser.start();
+  // the verified browser contract: open() -> browserId, then every action
+  // carries the browserId — same shape as download-then-process
+  const { browserId } = await machine.browser.open({ headless: true });
   try {
     // sign in — the agent drives the real form
-    await browser.navigate(`http://127.0.0.1:${port}/login`);
-    await browser.type("#user", "adjuster");
-    await browser.type("#password", "correct-horse");
-    await browser.click("#signin");
-    await new Promise((r) => setTimeout(r, 1500));
+    await machine.browser.navigate(browserId, `http://127.0.0.1:${port}/login`);
+    await machine.browser.fill(browserId, { by: "css", value: "#user" }, { text: "adjuster" });
+    await machine.browser.fill(browserId, { by: "css", value: "#password" }, { text: "correct-horse" });
+    await machine.browser.click(browserId, { by: "css", value: "#signin" });
+    await machine.browser.navigate(browserId, `http://127.0.0.1:${port}/claims/new`);
 
     // file the claim through the multi-field form
-    await browser.type("#policy", `POL-${carrier.toUpperCase()}-4471`);
-    await browser.type("#amount", "12800.00");
-    await browser.type("#description", "water damage — warehouse roof, section C");
-    await browser.click("#file-claim");
-    await new Promise((r) => setTimeout(r, 1500));
+    await machine.browser.fill(browserId, { by: "css", value: "#policy" }, { text: `POL-${carrier.toUpperCase()}-4471` });
+    await machine.browser.fill(browserId, { by: "css", value: "#amount" }, { text: "12800.00" });
+    await machine.browser.fill(browserId, { by: "css", value: "#description" }, { text: "water damage — warehouse roof, section C" });
+    await machine.browser.click(browserId, { by: "css", value: "#file-claim" });
 
-    // capture the confirmation number the portal issued
-    const text = await browser.evaluate(`document.getElementById("confirmation-number")?.textContent || ""`);
-    const confirmation = typeof text === "string" ? text.trim() : String(text ?? "").trim();
+    // capture the confirmation number the portal issued — poll for navigation
+    // to the confirmation page: readiness probing, not fixed sleeps
+    let confirmation = "";
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const result = await machine.browser.evaluate(browserId, `document.getElementById("confirmation-number")?.textContent || ""`);
+      confirmation = String(result?.value ?? result ?? "").trim();
+      if (confirmation) break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
     if (!confirmation) throw new Error(`${carrier}: no confirmation number — filing did not complete`);
     return { carrier, confirmation, wallSeconds: (Date.now() - started) / 1000 };
   } finally {
-    await browser.close().catch(() => {});
+    await machine.browser.close(browserId).catch(() => {});
   }
 }
 

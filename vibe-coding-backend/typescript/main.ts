@@ -57,7 +57,7 @@ export async function scaffoldAndRun(env: RuntimeLike): Promise<{ healthy: boole
   await env.runCmd("sh", { args: ["-c", "mkdir -p /workspace/app"], timeout: 15 });
   await env.file.write("/workspace/app/server.py", APP);
   const boot = await env.runCmd("sh", {
-    args: ["-c", "cd /workspace/app && (nohup python3 server.py > server.log 2>&1 &) && sleep 2 && curl -sf http://127.0.0.1:3000/healthz"],
+    args: ["-c", "cd /workspace/app && (nohup python3 server.py > server.log 2>&1 &) && for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done && curl -sf http://127.0.0.1:3000/healthz"],
     timeout: 30,
   });
   if (!boot.success) throw new Error(`dev server failed to boot: ${boot.stderr.slice(-200)}`);

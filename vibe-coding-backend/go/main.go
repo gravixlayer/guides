@@ -70,7 +70,7 @@ func scaffoldAndRun(m machine) (scaffoldProof, error) {
 	if err := m.writeFile("/workspace/app/server.py", appFixture); err != nil {
 		return scaffoldProof{}, err
 	}
-	boot, err := m.runCmd("sh", []string{"-c", "cd /workspace/app && (nohup python3 server.py > server.log 2>&1 &) && sleep 2 && curl -sf http://127.0.0.1:3000/healthz"}, 30)
+	boot, err := m.runCmd("sh", []string{"-c", "cd /workspace/app && (nohup python3 server.py > server.log 2>&1 &) && for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done && curl -sf http://127.0.0.1:3000/healthz"}, 30)
 	if err != nil {
 		return scaffoldProof{}, err
 	}

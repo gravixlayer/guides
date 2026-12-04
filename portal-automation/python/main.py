@@ -99,30 +99,36 @@ def file_claim(machine, carrier, port):
     machine.file.write("/workspace/portal/server.py", portal_fixture(carrier, port))
     machine.run_command("sh", args=["-c", "cd /workspace/portal && (nohup python3 server.py > server.log 2>&1 &) && sleep 2"], timeout=20)
 
-    browser = machine.browser
-    browser.start()
+    # the verified browser contract — same shape as download-then-process
+    opened = machine.browser.open(headless=True)
+    browser_id = opened.get("browser_id") if isinstance(opened, dict) else getattr(opened, "browser_id", opened)
     try:
-        browser.navigate(f"http://127.0.0.1:{port}/login")
-        browser.type("#user", "adjuster")
-        browser.type("#password", "correct-horse")
-        browser.click("#signin")
-        time.sleep(1.5)
+        machine.browser.navigate(browser_id, f"http://127.0.0.1:{port}/login")
+        machine.browser.fill(browser_id, {"by": "css", "value": "#user"}, text="adjuster")
+        machine.browser.fill(browser_id, {"by": "css", "value": "#password"}, text="correct-horse")
+        machine.browser.click(browser_id, {"by": "css", "value": "#signin"})
+        machine.browser.navigate(browser_id, f"http://127.0.0.1:{port}/claims/new")
 
-        browser.type("#policy", f"POL-{carrier.upper()}-4471")
-        browser.type("#amount", "12800.00")
-        browser.type("#description", "water damage — warehouse roof, section C")
-        browser.click("#file-claim")
-        time.sleep(1.5)
+        machine.browser.fill(browser_id, {"by": "css", "value": "#policy"}, text=f"POL-{carrier.upper()}-4471")
+        machine.browser.fill(browser_id, {"by": "css", "value": "#amount"}, text="12800.00")
+        machine.browser.fill(browser_id, {"by": "css", "value": "#description"}, text="water damage — warehouse roof, section C")
+        machine.browser.click(browser_id, {"by": "css", "value": "#file-claim"})
 
-        text = browser.evaluate('document.getElementById("confirmation-number")?.textContent || ""')
-        # browser.evaluate returns a dict envelope in this SDK — the value key carries the result
-        confirmation = str(text.get("value", text) if isinstance(text, dict) else text).strip()
+        # readiness probing — poll for the confirmation page, no fixed sleeps
+        confirmation = ""
+        for _ in range(20):
+            result = machine.browser.evaluate(browser_id, 'document.getElementById("confirmation-number")?.textContent || ""')
+            value = result.get("value", result) if isinstance(result, dict) else result
+            confirmation = str(value or "").strip()
+            if confirmation:
+                break
+            time.sleep(0.5)
         if not confirmation:
             raise RuntimeError(f"{carrier}: no confirmation number — filing did not complete")
         return {"carrier": carrier, "confirmation": confirmation, "wall_seconds": time.time() - started}
     finally:
         try:
-            browser.close()
+            machine.browser.close(browser_id)
         except Exception:
             pass
 

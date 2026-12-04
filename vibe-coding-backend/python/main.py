@@ -19,7 +19,7 @@ def scaffold_and_run(env):
     """Scaffold the app and boot its dev server. Returns the health proof."""
     env.run_command("sh", args=["-c", "mkdir -p /workspace/app"], timeout=15)
     env.file.write("/workspace/app/server.py", APP)
-    boot = env.run_command("sh", args=["-c", "cd /workspace/app && (nohup python3 server.py > server.log 2>&1 &) && sleep 2 && curl -sf http://127.0.0.1:3000/healthz"], timeout=30)
+    boot = env.run_command("sh", args=["-c", "cd /workspace/app && (nohup python3 server.py > server.log 2>&1 &) && for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done && curl -sf http://127.0.0.1:3000/healthz"], timeout=30)
     if not boot.success:
         raise RuntimeError(f"dev server failed to boot: {boot.stderr[-200:]}")
     page = env.run_command("sh", args=["-c", "curl -s http://127.0.0.1:3000/"], timeout=15)
