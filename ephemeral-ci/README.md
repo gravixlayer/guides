@@ -44,8 +44,9 @@ everything untrusted happens inside the single-use machine.
 
 ## The runner
 
-[`typescript/main.ts`](typescript/main.ts) is one file, about 120 lines. The
-core, verbatim:
+[`typescript/main.ts`](typescript/main.ts) is the tested library, about 120
+lines; [`typescript/cli.ts`](typescript/cli.ts) is the eight-line executable
+shim over it. The core, verbatim:
 
 ```typescript
 const sandbox = await new GravixLayer().runtime.create({ template: TEMPLATE });
@@ -89,9 +90,11 @@ install, which is the part a template removes.
 
 ## Wiring it into GitHub
 
-1. Copy [`typescript/main.ts`](typescript/main.ts) into your repository as
-   `scripts/gravixlayer-ci.ts`. It is self-contained and MIT-licensed; copying it
-   is the intended use.
+1. Copy [`typescript/main.ts`](typescript/main.ts) and
+   [`typescript/cli.ts`](typescript/cli.ts) into your repository as
+   `scripts/gravixlayer-ci.ts` and `scripts/gravixlayer-ci-entry.ts` — or merge
+   the shim's five lines into the library file if you prefer one artifact. They
+   are self-contained and MIT-licensed; copying them is the intended use.
 2. Copy [`typescript/pr-ci.yml`](typescript/pr-ci.yml) to
    `.github/workflows/pr-ci.yml` and set `--cmd` to your test command.
 3. Add `GRAVIXLAYER_API_KEY` to the repository's Actions secrets.

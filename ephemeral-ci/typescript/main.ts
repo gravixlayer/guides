@@ -98,25 +98,31 @@ export async function run(sandbox: Runtime, a: Args): Promise<number> {
   }
 }
 
-async function main(): Promise<number> {
-  if (!process.env.GRAVIXLAYER_API_KEY) throw new Error("GRAVIXLAYER_API_KEY is not set — the one required secret.");
-  const a = parseArgs(process.argv.slice(2));
-  if (!a.demo) {
-    if (!(a.repo && a.ref)) throw new Error("either --demo or both --repo and --ref are required");
-    // Validate before any machine exists — rejected input never costs a runtime.
-    validateRepo(a.repo);
-    validateRef(a.ref);
-  }
-  const sandbox = await new GravixLayer().runtime.create({ template: TEMPLATE });
+/** Reject incomplete or invalid input before any machine exists — a rejected
+ *  invocation never costs a runtime. Separated from main() so the rules are
+ *  unit-testable without constructing the client. */
+export function validateArgs(a: Args): void {
+  if (a.demo) return;
+  if (!(a.repo && a.ref)) throw new Error("either --demo or both --repo and --ref are required");
+  validateRepo(a.repo);
+  validateRef(a.ref);
+}
+
+/**
+ * Entrypoint logic with every external seam injected — the key check, argument
+ * validation, machine creation, and the run are all unit-testable without a
+ * cloud account. Production calls use the defaults; tests pass fakes.
+ */
+export async function main(
+  argv: string[] = process.argv.slice(2),
+  env: NodeJS.ProcessEnv = process.env,
+  createRuntime: () => Promise<Runtime> = () => new GravixLayer().runtime.create({ template: TEMPLATE }),
+): Promise<number> {
+  if (!env.GRAVIXLAYER_API_KEY) throw new Error("GRAVIXLAYER_API_KEY is not set — the one required secret.");
+  const a = parseArgs(argv);
+  validateArgs(a);
+  const sandbox = await createRuntime();
   console.log(`runtime ${sandbox.runtimeId}: created (${TEMPLATE})`);
   return run(sandbox, a);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  main()
-    .then((code) => process.exit(code))
-    .catch((e: unknown) => {
-      console.error(`error: ${e instanceof Error ? e.message : String(e)}`);
-      process.exit(1);
-    });
-}

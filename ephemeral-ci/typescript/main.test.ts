@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseArgs, validateRepo, validateRef, DEMO_PROJECT, run } from "./main.js";
+import { parseArgs, validateArgs, validateRepo, validateRef, DEMO_PROJECT, run, main } from "./main.js";
 
 test("parseArgs: demo mode needs no repo", () => {
   const a = parseArgs(["--demo"]);
@@ -90,4 +90,63 @@ test("a failed setup step throws with stderr context and still destroys the mach
     c.args?.includes("install") ? { success: false, exitCode: 1, stdout: "", stderr: "ERROR: no matching distribution" } : ok);
   await assert.rejects(run(f.runtime, { demo: true, cmd: "pytest" }), /dependency install failed \(exit 1\).*no matching distribution/);
   assert.ok(f.killed()); // teardown survives the failure — nothing is priced while idle
+});
+
+test("validateArgs passes demo mode unconditionally", () => {
+  assert.doesNotThrow(() => validateArgs({ demo: true, cmd: "pytest" }));
+});
+
+test("validateArgs requires repo and ref together outside demo mode", () => {
+  assert.throws(() => validateArgs({ demo: false, cmd: "pytest" }), /either --demo or both --repo and --ref/);
+  assert.throws(() => validateArgs({ demo: false, repo: "https://github.com/o/r.git", cmd: "pytest" }), /either --demo or both/);
+  assert.throws(() => validateArgs({ demo: false, ref: "abc123", cmd: "pytest" }), /either --demo or both/);
+});
+
+test("validateArgs rejects hostile input before machine creation", () => {
+  assert.throws(() => validateArgs({ demo: false, repo: "https://x/$(id)", ref: "abc", cmd: "pytest" }), /invalid --repo/);
+  assert.throws(() => validateArgs({ demo: false, repo: "https://github.com/o/r.git", ref: "--orphan", cmd: "pytest" }), /invalid --ref/);
+  assert.doesNotThrow(() => validateArgs({ demo: false, repo: "https://github.com/o/r.git", ref: "abc123", cmd: "pytest" }));
+});
+
+test("suite stderr reaches the process stderr stream", async () => {
+  const writes: string[] = [];
+  const original = process.stderr.write;
+  process.stderr.write = ((s: string) => { writes.push(s); return true; }) as typeof process.stderr.write;
+  try {
+    const f = fakeRuntime((c) =>
+      c.args?.[0] === "-c" ? { success: false, exitCode: 2, stdout: "", stderr: "FAILED test_calc.py::test_div" } : ok);
+    const code = await run(f.runtime, { demo: true, cmd: "pytest" });
+    assert.equal(code, 2);
+    assert.ok(writes.some((w) => w.includes("FAILED test_calc.py")));
+  } finally {
+    process.stderr.write = original;
+  }
+});
+
+// ---- main(): the entrypoint contract, driven through injected seams ----
+
+test("main rejects a missing key before any machine is created", async () => {
+  let created = false;
+  await assert.rejects(
+    main(["--demo"], {}, async () => { created = true; throw new Error("unreachable"); }),
+    /GRAVIXLAYER_API_KEY is not set/);
+  assert.equal(created, false);
+});
+
+test("main rejects incomplete arguments before any machine is created", async () => {
+  let created = false;
+  await assert.rejects(
+    main(["--repo", "https://github.com/o/r.git"], { GRAVIXLAYER_API_KEY: "k" }, async () => { created = true; throw new Error("unreachable"); }),
+    /either --demo or both/);
+  assert.equal(created, false);
+});
+
+test("main creates one machine, runs the suite, and returns its exit code", async () => {
+  const f = fakeRuntime((c) =>
+    c.args?.[0] === "-c" ? { success: false, exitCode: 3, stdout: "1 failed", stderr: "" } : ok);
+  let created = 0;
+  const code = await main(["--demo"], { GRAVIXLAYER_API_KEY: "k" }, async () => { created += 1; return f.runtime; });
+  assert.equal(code, 3);
+  assert.equal(created, 1);
+  assert.ok(f.killed());
 });

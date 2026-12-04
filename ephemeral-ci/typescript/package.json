@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx main.ts",
+    "start": "tsx cli.ts",
     "test": "NODE_ENV=test node --import tsx --test main.test.ts",
     "test:coverage": "tsx --test --experimental-test-coverage main.test.ts"
   },
