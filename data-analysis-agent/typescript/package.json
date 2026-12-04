@@ -1,0 +1,15 @@
+{
+  "name": "data-analysis-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx cli.ts",
+    "test": "node --import tsx --test main.test.ts",
+    "test:coverage": "tsx --test --experimental-test-coverage main.test.ts"
+  },
+  "dependencies": {
+    "gravixlayer": "^0.1.22",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
