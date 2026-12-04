@@ -1,0 +1,11 @@
+> python3 main.py --rounds 2000000
+
+fan-out 10: prepare once, fork 9, process 10 shards…
+fan-out 10: 10 shards, 4000 lines in 2.9s
+
+workers | wall-clock | speedup | shards | lines
+--------+------------+---------+--------+------
+1       | 17.0s      | 1.00x   | 10     | 4000 
+2       | 9.4s       | 1.82x   | 10     | 4000 
+5       | 4.7s       | 3.65x   | 10     | 4000 
+10      | 2.9s       | 5.80x   | 10     | 4000

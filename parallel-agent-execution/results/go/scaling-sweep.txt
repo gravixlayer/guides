@@ -1,0 +1,11 @@
+> go run . --rounds 2000000
+
+fan-out 10: prepare once, fork 9, process 10 shards…
+fan-out 10: 10 shards, 4000 lines in 2.8s
+
+workers | wall-clock | speedup | shards | lines
+--------+------------+---------+--------+------
+1       | 16.3s      | 1.00x   | 10     | 4000 
+2       | 9.8s       | 1.66x   | 10     | 4000 
+5       | 4.7s       | 3.47x   | 10     | 4000 
+10      | 2.8s       | 5.77x   | 10     | 4000
