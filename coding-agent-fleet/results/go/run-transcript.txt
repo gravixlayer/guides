@@ -1,0 +1,4 @@
+tickets: 3, all machines destroyed in every run
+sequential: 11.4s total work, 3/3 tickets green
+fleet:       3.6s wall clock (slowest machine), 3/3 tickets green
+speedup:     3.2x wall-clock from fleet parallelism
