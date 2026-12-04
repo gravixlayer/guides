@@ -94,11 +94,11 @@ increasing fan-out, on base-large. Full transcript in
 
 ```
 workers | wall-clock | speedup | shards | lines
---------|-----------|---------|--------|------
-1       | 17.1s     | 1.00x   | 10 | 4000
-2       | 9.6s      | 1.79x   | 10 | 4000
-5       | 4.5s      | 3.82x   | 10 | 4000
-10      | 2.8s      | 6.05x   | 10 | 4000
+--------+------------+---------+--------+------
+1       | 17.1s      | 1.00x   | 10     | 4000
+2       | 9.6s       | 1.78x   | 10     | 4000
+5       | 4.5s       | 3.80x   | 10     | 4000
+10      | 2.8s       | 6.11x   | 10     | 4000
 ```
 
 Immediately after the sweep: **zero residual runtimes** on the account —
