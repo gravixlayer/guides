@@ -16,7 +16,6 @@ jobs:
         # The CI command is the one-key contract per guide. OSWorld runs its
         # no-model verification: a benchmark run needs a model key, which is
         # the caller's parameter, not infrastructure. python/go ports land
-        # per TRACKING.md; the matrix expands as they do.
         include:
           - { guide: osworld-evaluation, lang: typescript, args: "--verify" }
           - { guide: ephemeral-ci, lang: typescript, args: "--ci" }
