@@ -71,7 +71,8 @@ func (f *fakeSnapshots) DeleteSnapshot(name string) error { return nil }
 func TestRunBakesHotSnapshotThenMeasures(t *testing.T) {
 	snaps := &fakeSnapshots{}
 	newSb := func() (sandbox, error) { return &fakeSandbox{id: "baker", serves: true}, nil }
-	cold, warm, err := run(context.Background(), newSb, newSb, snaps, 2)
+	newSbFromSnap := func(string) (sandbox, error) { return &fakeSandbox{id: "warm", serves: true}, nil }
+	cold, warm, err := run(context.Background(), newSb, newSbFromSnap, snaps, 2)
 	if err != nil {
 		t.Fatal(err)
 	}

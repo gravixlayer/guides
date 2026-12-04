@@ -1,0 +1,11 @@
+$ python3 main.py --iterations 2
+baking snapshot: cold prepare, then hot capture with the server running…
+cold boot 1: 7.0s
+cold boot 2: 6.8s
+warm boot 1: 0.5s
+warm boot 2: 0.2s
+
+cold boots (2):  7.0s 6.8s  → median 7.0s
+warm boots (2):  0.5s 0.2s  → median 0.5s
+speedup at median: 15.2x
+[exit 0]

@@ -1,0 +1,8 @@
+$ go run . --demo
+runtime 1db5617f-1b1b-4ee3-bb85-fb41fa345151: created (base-small)
+running tests: python -m pytest -q
+..                                                                       [100%]
+2 passed in 0.01s
+elapsed: 3.5s, test exit: 0
+runtime 1db5617f-1b1b-4ee3-bb85-fb41fa345151: destroyed
+[exit 0]

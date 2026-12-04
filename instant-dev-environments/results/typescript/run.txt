@@ -1,0 +1,13 @@
+$ npm start
+baking snapshot: cold prepare, then hot capture with the server running…
+cold boot 1: 6.9s
+cold boot 2: 6.9s
+cold boot 3: 7.0s
+warm boot 1: 0.5s
+warm boot 2: 0.2s
+warm boot 3: 0.2s
+
+cold boots (3):  6.9s 6.9s 7.0s  → median 6.9s
+warm boots (3):  0.5s 0.2s 0.2s  → median 0.2s
+speedup at median: 32.5x
+[exit 0]
