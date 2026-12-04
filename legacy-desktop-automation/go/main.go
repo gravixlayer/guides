@@ -57,8 +57,17 @@ type injectionProof struct {
 
 // proveInputInjection types into a real desktop application and reads the bytes back.
 func proveInputInjection(display displayService, m machine) (injectionProof, error) {
-	if err := display.enable(m.id()); err != nil {
-		return injectionProof{}, fmt.Errorf("display enable: %w", err)
+	// the desktop agent boots asynchronously after the runtime starts — synchronize on it
+	deadline := time.Now().Add(90 * time.Second)
+	for {
+		err := display.enable(m.id())
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			return injectionProof{}, fmt.Errorf("display enable: %w", err)
+		}
+		time.Sleep(3 * time.Second)
 	}
 	status, err := display.status(m.id())
 	if err != nil {

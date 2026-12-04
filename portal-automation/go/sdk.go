@@ -26,6 +26,12 @@ func (s *sdkMachine) runCmd(command string, args []string, timeoutSeconds int, b
 	if timeoutSeconds > 0 {
 		opts.TimeoutSeconds = &timeoutSeconds
 	}
+	if background {
+		// background execution is StartCommand, not a flag — the handle is
+		// dropped deliberately: the server's lifetime is the runtime's lifetime
+		_, err := s.client.Runtime.StartCommand(context.Background(), s.rtID, gravixlayer.StartCommandOptions{RunCommandOptions: opts})
+		return cmdResult{success: err == nil}, err
+	}
 	res, err := s.client.Runtime.RunCommand(context.Background(), s.rtID, opts)
 	if err != nil {
 		return cmdResult{}, err

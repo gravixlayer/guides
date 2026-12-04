@@ -9,7 +9,7 @@ async function main(): Promise<number> {
   const started = Date.now();
 
   console.log("creating the desktop machine…");
-  const machine = (await gx.runtime.create({ template: "base-small" })) as unknown as MachineLike;
+  const machine = (await gx.runtime.create({ template: "desktop-small" })) as unknown as MachineLike;
   try {
     console.log("enabling the display and proving physical input injection…");
     const proof = await proveInputInjection(gx.runtime.desktop, machine);

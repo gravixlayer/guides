@@ -29,13 +29,12 @@ func (f *fakeMachine) runCmd(command string, args []string, timeout int, backgro
 	case background && command == "python3":
 		*f.log = append(*f.log, "boot")
 		return cmdResult{success: true}, nil
-	case command == "python3" && strings.Contains(joined, "urllib"):
-		if strings.Contains(joined, "healthz") {
-			if !f.healthy {
-				return cmdResult{success: false, stderr: "connection refused"}, nil
-			}
-			return cmdResult{success: true, stdout: `{"status":"ok"}`}, nil
+	case command == "python3" && strings.Contains(joined, "probe.py"):
+		if !f.healthy {
+			return cmdResult{success: false, stderr: "connection refused"}, nil
 		}
+		return cmdResult{success: true, stdout: `{"status":"ok"}`}, nil
+	case command == "python3" && strings.Contains(joined, "urllib"):
 		if f.healthy {
 			return cmdResult{success: true, stdout: "<h1>fixture-shop</h1>"}, nil
 		}

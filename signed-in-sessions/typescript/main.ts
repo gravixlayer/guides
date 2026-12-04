@@ -33,7 +33,7 @@ class Portal(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(data)
     def session_user(self):
         cookie = self.headers.get("Cookie", "")
         for token, user in SESSIONS.items():
@@ -71,10 +71,10 @@ class Portal(http.server.BaseHTTPRequestHandler):
         else:
             self.page("not found", 404)
 
-http.server.HTTPServer(("127.0.0.1", 18080), Portal).serve_forever()
+http.server.HTTPServer(("0.0.0.0", 18080), Portal).serve_forever()
 `;
 
-export const PORTAL_PORT = 118080;
+export const PORTAL_PORT = 18080;
 export const WORKER_COUNT = 3;
 
 export interface CmdResult { success: boolean; stdout: string; stderr: string; exitCode: number }
@@ -119,14 +119,14 @@ export async function signInAndCaptureToken(primary: MachineLike): Promise<strin
 }
 
 /** A worker session: inject the token, reach authenticated state — no login. */
-export async function workerAccessesAccount(worker: MachineLike, token: string): Promise<{ user: string; balance: string }> {
+export async function workerAccessesAccount(worker: MachineLike, token: string, portalHost: string): Promise<{ user: string; balance: string }> {
   const { browserId } = await worker.browser.open({ headless: true });
   try {
     // same origin first — cookies are origin-scoped, so the injection must
     // happen on the portal's own pages
-    await worker.browser.navigate(browserId, `http://127.0.0.1:${PORTAL_PORT}/login`);
+    await worker.browser.navigate(browserId, `http://${portalHost}:${PORTAL_PORT}/login`);
     await worker.browser.evaluate(browserId, `document.cookie = "session=${token}; path=/"`);
-    await worker.browser.navigate(browserId, `http://127.0.0.1:${PORTAL_PORT}/account`);
+    await worker.browser.navigate(browserId, `http://${portalHost}:${PORTAL_PORT}/account`);
 
     for (let attempt = 0; attempt < 20; attempt++) {
       const result = await worker.browser.evaluate(

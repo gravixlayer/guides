@@ -106,7 +106,7 @@ func proveWarmResume(m machine) (warmProof, error) {
 	if err := m.resume(); err != nil {
 		return warmProof{}, fmt.Errorf("resume: %w", err)
 	}
-	page, err = m.runCmd("python3", []string{"-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:13000/healthz', timeout=5).read().decode())"}, 15, false)
+	page, err := m.runCmd("python3", []string{"-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:13000/healthz', timeout=5).read().decode())"}, 15, false)
 	if err != nil {
 		return warmProof{}, err
 	}

@@ -37,7 +37,16 @@ def display_call(display, method, runtime_id, *args, **kwargs):
 
 def prove_input_injection(display, machine):
     """Type into a real desktop application and read the bytes back."""
-    display_call(display, "enable", machine.runtime_id)
+    # the desktop agent boots asynchronously after the runtime starts — synchronize on it
+    deadline = time.time() + 90
+    while True:
+        try:
+            display_call(display, "enable", machine.runtime_id)
+            break
+        except Exception as exc:
+            if time.time() > deadline:
+                raise
+            time.sleep(3)
     status = display_call(display, "status", machine.runtime_id)
     status_text = str(status)
     import re
@@ -101,7 +110,7 @@ def main():
     started = time.time()
 
     print("creating the desktop machine…")
-    machine = gx.runtime.create(template="base-small")
+    machine = gx.runtime.create(template="desktop-small", wait=True)
     try:
         display = gx.runtime.desktop
         print("enabling the display and proving physical input injection…")

@@ -12,9 +12,11 @@ import (
 type sdkMachine struct {
 	client *gravixlayer.Client
 	rtID   string
+	ipAddr string
 }
 
-func (s *sdkMachine) id() string { return s.rtID }
+func (s *sdkMachine) id() string  { return s.rtID }
+func (s *sdkMachine) ip() string { return s.ipAddr }
 
 func (s *sdkMachine) writeFile(path, content string) error {
 	_, err := s.client.Runtime.Files.Write(context.Background(), s.rtID, path, content, gravixlayer.WriteFileOptions{})
@@ -25,6 +27,12 @@ func (s *sdkMachine) runCmd(command string, args []string, timeoutSeconds int, b
 	opts := gravixlayer.RunCommandOptions{Command: command, Args: args}
 	if timeoutSeconds > 0 {
 		opts.TimeoutSeconds = &timeoutSeconds
+	}
+	if background {
+		// background execution is StartCommand, not a flag — the handle is
+		// dropped deliberately: the server's lifetime is the runtime's lifetime
+		_, err := s.client.Runtime.StartCommand(context.Background(), s.rtID, gravixlayer.StartCommandOptions{RunCommandOptions: opts})
+		return cmdResult{success: err == nil}, err
 	}
 	res, err := s.client.Runtime.RunCommand(context.Background(), s.rtID, opts)
 	if err != nil {
@@ -84,7 +92,7 @@ func createRuntime(gx *gravixlayer.Client, template string) (machine, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &sdkMachine{client: gx, rtID: rt.RuntimeID}, nil
+	return &sdkMachine{client: gx, rtID: rt.RuntimeID, ipAddr: rt.IPAddress}, nil
 }
 
 func createRuntimes(gx *gravixlayer.Client, template string, count int) ([]machine, error) {

@@ -1,0 +1,4 @@
+scaffold: dev server healthy, serving the app
+warm resume: dev server survived pause/resume — resume latency 215ms
+wall-clock: 3.7s end-to-end
+exit: 0

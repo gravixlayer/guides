@@ -21,6 +21,8 @@ type fakeMachine struct {
 
 func (f *fakeMachine) id() string                  { return "fake" }
 func (f *fakeMachine) writeFile(p, c string) error { return nil }
+func (f *fakeMachine) ip() string { return "127.0.0.1" }
+
 func (f *fakeMachine) kill() error                 { return nil }
 func (f *fakeMachine) runCmd(command string, args []string, timeout int, background bool) (cmdResult, error) {
 	return cmdResult{success: true}, nil
@@ -76,7 +78,7 @@ func TestSignInThrowsWithoutToken(t *testing.T) {
 
 func TestWorkerInjectsAndNeverLogsIn(t *testing.T) {
 	log := []string{}
-	result, err := workerAccessesAccount(&fakeMachine{log: &log, user: "ops@example.com"}, "tok123")
+	result, err := workerAccessesAccount(&fakeMachine{log: &log, user: "ops@example.com"}, "tok123", "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +105,7 @@ func TestFanOutParallel(t *testing.T) {
 		&fakeMachine{log: &l1, user: "ops@example.com"},
 		&fakeMachine{log: &l2, user: "ops@example.com"},
 	}
-	results, err := fanOut(workers, "tok")
+	results, err := fanOut(workers, "tok", "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,5 @@
+claims filed: 3 portals in parallel
+  meridian: confirmation 097DED90C927
+  aegis: confirmation A5B449E24794
+  sentinel: confirmation E802DA6B528B
+exit: 0

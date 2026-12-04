@@ -24,7 +24,7 @@ class Portal(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(data)
     def session_user(self):
         cookie = self.headers.get("Cookie", "")
         for token, user in SESSIONS.items():
@@ -62,10 +62,10 @@ class Portal(http.server.BaseHTTPRequestHandler):
         else:
             self.page("not found", 404)
 
-http.server.HTTPServer(("127.0.0.1", 18080), Portal).serve_forever()
+http.server.HTTPServer(("0.0.0.0", 18080), Portal).serve_forever()
 `
 
-const portalPort = 118080
+const portalPort = 18080
 const workerCount = 3
 
 type cmdResult struct {
@@ -90,6 +90,7 @@ type machine interface {
 	browserClick(browserID string, target elementTarget) error
 	browserEvaluate(browserID, expression string) (any, error)
 	browserClose(browserID string) error
+	ip() string
 	kill() error
 }
 
@@ -174,7 +175,7 @@ type workerResult struct {
 }
 
 // workerAccessesAccount injects the token and reaches authenticated state — no login.
-func workerAccessesAccount(worker machine, token string) (workerResult, error) {
+func workerAccessesAccount(worker machine, token string, portalHost string) (workerResult, error) {
 	browserID, err := worker.browserOpen()
 	if err != nil {
 		return workerResult{}, err
@@ -182,13 +183,13 @@ func workerAccessesAccount(worker machine, token string) (workerResult, error) {
 	defer worker.browserClose(browserID) //nolint:errcheck
 
 	// same origin first — cookies are origin-scoped
-	if err := worker.browserNavigate(browserID, fmt.Sprintf("http://127.0.0.1:%d/login", portalPort)); err != nil {
+	if err := worker.browserNavigate(browserID, fmt.Sprintf("http://%s:%d/login", portalHost, portalPort)); err != nil {
 		return workerResult{}, err
 	}
 	if _, err := worker.browserEvaluate(browserID, fmt.Sprintf(`document.cookie = "session=%s; path=/"`, token)); err != nil {
 		return workerResult{}, err
 	}
-	if err := worker.browserNavigate(browserID, fmt.Sprintf("http://127.0.0.1:%d/account", portalPort)); err != nil {
+	if err := worker.browserNavigate(browserID, fmt.Sprintf("http://%s:%d/account", portalHost, portalPort)); err != nil {
 		return workerResult{}, err
 	}
 
@@ -225,7 +226,7 @@ func renderReport(token string, workers []workerResult, wallSeconds float64) str
 }
 
 // fanOut runs worker sessions in parallel against the shared token.
-func fanOut(workers []machine, token string) ([]workerResult, error) {
+func fanOut(workers []machine, token string, portalHost string) ([]workerResult, error) {
 	results := make([]workerResult, len(workers))
 	errs := make([]error, len(workers))
 	var wg sync.WaitGroup
@@ -233,7 +234,7 @@ func fanOut(workers []machine, token string) ([]workerResult, error) {
 		wg.Add(1)
 		go func(i int, w machine) {
 			defer wg.Done()
-			r, err := workerAccessesAccount(w, token)
+			r, err := workerAccessesAccount(w, token, portalHost)
 			results[i] = r
 			errs[i] = err
 		}(i, w)

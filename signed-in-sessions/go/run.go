@@ -51,7 +51,11 @@ func main() {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
-	results, err := fanOut(workers, token)
+	portalHost := primary.ip()
+	if portalHost == "" {
+		portalHost = "127.0.0.1"
+	}
+	results, err := fanOut(workers, token, portalHost)
 	fmt.Println()
 	fmt.Println(renderReport(token, results, time.Since(started).Seconds()))
 	if err != nil {
