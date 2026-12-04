@@ -6,8 +6,6 @@ workers that execute in parallel, with a measured scaling curve as the output
 artifact. The measured run below processed 10 shards over 1, 2, 5, and 10 workers
 in one sweep, with zero machines left behind.
 
-*Gravix Layer engineering · Repository: [`parallel-agent-execution/`](https://github.com/gravixlayer/guides/tree/main/parallel-agent-execution)*
-
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/gravixlayer/guides.git
 cd guides && git sparse-checkout set parallel-agent-execution && cd parallel-agent-execution/typescript

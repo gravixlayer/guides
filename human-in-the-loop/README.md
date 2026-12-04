@@ -5,8 +5,6 @@ MFA wall, transfers control to a human through a live view — with agent input
 hard-rejected by the platform while the human holds it — and resumes after
 handback, every mechanic machine-verified against the live platform.
 
-*Gravix Layer engineering · Repository: [`human-in-the-loop/`](https://github.com/gravixlayer/guides/tree/main/human-in-the-loop)*
-
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/gravixlayer/guides.git
 cd guides && git sparse-checkout set human-in-the-loop && cd human-in-the-loop/typescript

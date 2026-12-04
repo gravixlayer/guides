@@ -5,8 +5,6 @@ request's test suite runs inside a microVM created for that run and destroyed
 afterwards, on every path including failure. Untrusted PR code never executes
 on a machine you own, and there is nothing to clean up because nothing is left.
 
-*Gravix Layer engineering · December 2026 · Repository: [`ephemeral-ci/`](https://github.com/gravixlayer/guides/tree/main/ephemeral-ci)*
-
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/gravixlayer/guides.git
 cd guides && git sparse-checkout set ephemeral-ci && cd ephemeral-ci/typescript

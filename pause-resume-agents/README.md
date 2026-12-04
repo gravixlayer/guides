@@ -5,8 +5,6 @@ mid-computation and resumed exactly where it stopped: an in-memory counter's
 sequence unbroken across the pause boundary, the guest clock frozen for the
 entire paused interval, verified against the live platform.
 
-*Gravix Layer engineering · Repository: [`pause-resume-agents/`](https://github.com/gravixlayer/guides/tree/main/pause-resume-agents)*
-
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/gravixlayer/guides.git
 cd guides && git sparse-checkout set pause-resume-agents && cd pause-resume-agents/typescript

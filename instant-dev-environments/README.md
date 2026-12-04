@@ -6,8 +6,6 @@ booting the environment cold versus restoring it warm. The measured run below
 shows a 32.5x speedup at median, with every machine and the snapshot itself
 cleaned up afterwards.
 
-*Gravix Layer engineering · Repository: [`instant-dev-environments/`](https://github.com/gravixlayer/guides/tree/main/instant-dev-environments)*
-
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/gravixlayer/guides.git
 cd guides && git sparse-checkout set instant-dev-environments && cd instant-dev-environments/typescript

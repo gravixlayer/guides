@@ -5,8 +5,6 @@ inside cloud agent computers, each task booting from an identical restored
 snapshot, every run captured on video, scores computed by the benchmark's own
 evaluator — and no KVM, no QEMU, no Docker, and no desktop hardware anywhere in
 your possession.
-
-*Gravix Layer engineering — December 2026*
 *Repository: you are in it — `osworld-evaluation/` — everything below runs from here.*
 
 **Contents** · [The problem](#the-problem) · [What a runtime replaces](#what-a-runtime-replaces) · [How the pieces connect](#how-the-pieces-connect) · [Running it](#running-it) · [What comes out](#what-comes-out) · [Verified without a model](#verified-without-a-model) · [Parallel execution](#parallel-execution) · [Tradeoffs and limitations](#tradeoffs-and-limitations) · [Reproduction and citation](#reproduction-and-citation)

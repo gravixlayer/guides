@@ -5,8 +5,6 @@ a real browser inside an ephemeral runtime — and the exact evidence reviewers
 see: a failing check with screenshot proof, then the same check green after
 the fix, both produced in one measured run.
 
-*Gravix Layer engineering · Repository: [`ui-testing-ci/`](https://github.com/gravixlayer/guides/tree/main/ui-testing-ci)*
-
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/gravixlayer/guides.git
 cd guides && git sparse-checkout set ui-testing-ci && cd ui-testing-ci/typescript
