@@ -6,6 +6,39 @@ All notable changes to these guides are documented here. Format follows
 ## [Unreleased]
 
 ### Added
+- Tri-language parity complete: all eight guides now carry TypeScript,
+  Python and Go implementations with unit tests, live verification and
+  per-language evidence under `results/<language>/`.
+- human-in-the-loop: Python and Go ports — the handoff proof holds in all
+  three languages (live view serves a human-openable link, human mode
+  hard-rejects agent input, handback restores agent control, the flow
+  completes through the MFA wall). The Go port replicates the Python SDK's
+  client-side `watch_url` composition, which the Go SDK does not perform.
+- osworld-evaluation: Python and Go ports of the benchmark harness —
+  infrastructure verification passes 3/3 probes in every language
+  (noop=0, scripted=1, infeasible=1).
+- download-then-process, parallel-agent-execution, ui-testing-ci: Python
+  and Go ports verified live; cross-language scaling curves match within
+  noise and the download artifacts are byte-identical across languages.
+- CI matrix expanded to 24 cells (8 guides × 3 languages); every guide
+  README carries tri-language reproduction blocks validated as shell.
+
+### Fixed
+- parallel-agent-execution: fork children are bound to the client before
+  use — the Python SDK's `_parse_fork_response` never binds `_client`, so
+  every child operation raised "Client not initialized".
+- osworld-evaluation (python): `templates.list()` returns a
+  `TemplateListResponse` dataclass, not an iterable — live verification
+  caught the port iterating it; now uses the verified `.templates`
+  attribute with faithful-shape tests.
+- Coverage debt closed: ephemeral-ci 84.19% → 89.06% lines / 100%
+  branches; osworld-evaluation 58.99% → 91.87% lines / 95.08% branches.
+  Both refactors inject the external seams (runtime factory, subprocess
+  exec, lane spawn, template listing) instead of hardwiring them, and the
+  executable entrypoints are thin `cli.ts` shims so the libraries are
+  fully unit-testable.
+
+### Added
 - OSWorld evaluation: first real benchmark run with `claude-haiku-4-5`
   (3 tasks) — scores, recordings and trajectories under
   `osworld-evaluation/results/osworld-runs/`.
