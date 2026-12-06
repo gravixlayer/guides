@@ -7,6 +7,7 @@ One-key contract: GRAVIXLAYER_API_KEY is the only secret.
     python3 main.py                analyze 200k sales rows through 4KB of context
 """
 import json
+from concurrent.futures import ThreadPoolExecutor
 import sys
 import time
 

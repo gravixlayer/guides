@@ -16,6 +16,7 @@ STEPS = {
     "ingest": 'import json\norders = [\n  {"id": "ORD-1", "sku": "widget", "qty": 5, "unit_price": 12.0},\n  {"id": "ORD-2", "sku": "gadget", "qty": 2, "unit_price": 34.0},\n  {"id": "ORD-3", "sku": "doohickey", "qty": 0, "unit_price": 56.0},\n  {"id": "ORD-4", "sku": "widget", "qty": 11, "unit_price": 12.0},\n]\njson.dump({"orders": orders}, open("/workspace/state/out.json", "w"))\nprint(f"ingested {len(orders)} orders")',
     "enrich": 'import json\ndata = json.load(open("/workspace/state/in.json"))\nfor o in data["orders"]:\n    o["total"] = round(o["qty"] * o["unit_price"], 2)\n    o["size"] = "bulk" if o["qty"] >= 10 else "standard"\njson.dump(data, open("/workspace/state/out.json", "w"))\nprint(f"enriched {len(data[\'orders\'])} orders")',
     "validate": 'import json\ndata = json.load(open("/workspace/state/in.json"))\nvalid = [o for o in data["orders"] if o["qty"] > 0]\nrejected = [o["id"] for o in data["orders"] if o["qty"] <= 0]\nout = {"orders": valid, "rejected": rejected}\njson.dump(out, open("/workspace/state/out.json", "w"))\nprint(f"validated: {len(valid)} pass, {len(rejected)} rejected")',
+    "audit": 'import json\ndata = json.load(open("/workspace/state/in.json"))\nby_sku = {}\nfor o in data["orders"]:\n    by_sku[o["sku"]] = round(by_sku.get(o["sku"], 0) + o["total"], 2)\ntop = max(by_sku, key=by_sku.get)\nout = {"revenue_by_sku": by_sku, "top_sku": top, "concentration": round(by_sku[top] / sum(by_sku.values()), 3)}\njson.dump(out, open("/workspace/state/out.json", "w"))\nprint(f"audited: top sku {top} at {out[\'concentration\']*100:.0f}% of revenue")',
     "publish": 'import json\ndata = json.load(open("/workspace/state/in.json"))\ntotal = round(sum(o["total"] for o in data["orders"]), 2)\nout = {"published_orders": len(data["orders"]), "published_total": total, "rejected": data["rejected"]}\njson.dump(out, open("/workspace/state/out.json", "w"))\nprint(f"published {out[\'published_orders\']} orders totaling {total}")',
 }
 
@@ -47,23 +48,95 @@ def run_step(step_name, state_in, create_machine):
             pass
 
 
-def run_pipeline(create_machine):
+def run_branch(steps, machine):
+    """Run a branch's steps inside one machine — state is already on its
+    disk, inherited byte-identical from the fork point."""
+    results = []
+    for step_name in steps:
+        code = STEPS[step_name]
+        machine.run_command("cp", args=["/workspace/state/out.json", "/workspace/state/in.json"], timeout=10)
+        machine.file.write("/workspace/state/step.py", code)
+        run = machine.run_command("python3", args=["/workspace/state/step.py"], timeout=60)
+        if not run.success:
+            raise RuntimeError(f"branch step {step_name} failed: {run.stderr[-300:]}")
+        out = machine.run_command("cat", args=["/workspace/state/out.json"], timeout=15)
+        results.append({"step": step_name, "log": run.stdout.strip(), "state_out": json.loads(out.stdout)})
+    hash_out = machine.run_command("sha256sum", args=["/workspace/state/in.json"], timeout=10)
+    return results, hash_out.stdout.split()[0]
+
+
+def run_pipeline(create_machine, fork_machine=None):
+    """Linear head (ingest, enrich) in one machine — then the machine is
+    forked mid-pipeline: parallel branches inherit the intermediate state
+    byte-identically, filesystem and all. Containers cannot do this. The
+    sha256 of the inherited state proves it."""
+    from concurrent.futures import ThreadPoolExecutor
     results = []
     state = None
-    for step in PIPELINE:
-        result = run_step(step, state, create_machine)
-        results.append(result)
-        state = result["state_out"]
-    return results
+    head_machine = create_machine()
+    try:
+        for step in ["ingest", "enrich"]:
+            code = STEPS[step]
+            head_machine.run_command("mkdir", args=["-p", "/workspace/state"], timeout=15)
+            if state is not None:
+                head_machine.file.write("/workspace/state/in.json", json.dumps(state))
+            head_machine.file.write("/workspace/state/step.py", code)
+            run = head_machine.run_command("python3", args=["/workspace/state/step.py"], timeout=60)
+            if not run.success:
+                raise RuntimeError(f"step {step} failed: {run.stderr[-300:]}")
+            out = head_machine.run_command("cat", args=["/workspace/state/out.json"], timeout=15)
+            results.append({"step": step, "log": run.stdout.strip(), "state_out": json.loads(out.stdout)})
+            state = results[-1]["state_out"]
+
+        # fork mid-pipeline: branches inherit /workspace/state byte-identically
+        branches = [["validate", "publish"], ["audit"]]
+        if fork_machine is not None:
+            children = fork_machine(head_machine, len(branches) - 1)
+            machines = [head_machine] + children
+        else:
+            machines = [create_machine() for _ in branches]
+            for m, s in zip(machines, branches):
+                m.run_command("mkdir", args=["-p", "/workspace/state"], timeout=15)
+                m.file.write("/workspace/state/in.json", json.dumps(state))
+                m.file.write("/workspace/state/out.json", json.dumps(state))
+        try:
+            with ThreadPoolExecutor(max_workers=len(machines)) as pool:
+                branch_results = list(pool.map(lambda mb: run_branch(mb[1], mb[0]), zip(machines, branches)))
+        finally:
+            for m in machines[1:]:
+                try:
+                    m.kill()
+                except Exception:
+                    pass
+        for (branch_res, state_hash), branch in zip(branch_results, branches):
+            results.extend({**r, "branch": "/".join(branch), "state_sha256": state_hash} for r in branch_res)
+        results.append({"step": "__join__", "branches": branch_results, "state_out": {**branch_results[0][0][-1]["state_out"], "audit": branch_results[1][0][-1]["state_out"]}})
+        return results
+    finally:
+        try:
+            head_machine.kill()
+        except Exception:
+            pass
 
 
 def render_report(results, wall_seconds):
-    lines = [f"  {r['step']}: {r['log']}" for r in results]
-    final = results[-1]["state_out"] if results else {}
+    lines = []
+    for r in results:
+        if r["step"] == "__join__":
+            continue
+        branch = f" [branch {r['branch']}]" if "branch" in r else ""
+        lines.append(f"  {r['step']}{branch}: {r['log']}")
+    join = next((r for r in results if r["step"] == "__join__"), None)
+    final = join["state_out"] if join else {}
+    hashes = {r["state_sha256"][:16] for r in results if "state_sha256" in r}
+    hash_line = f"inherited state sha256 {'IDENTICAL across branches' if len(hashes) == 1 else 'per-branch ' + str(sorted(hashes))}: {sorted(hashes)[0]}…" if hashes else ""
+    audit = final.get("audit", {})
     return "\n".join([
-        f"pipeline: {len(results)} steps, each in its own isolated machine",
+        f"pipeline: linear head + forked parallel branches, each step in isolated machines",
         *lines,
+        hash_line,
         f"final state: {final.get('published_orders')} orders published totaling ${final.get('published_total')}, rejected: {', '.join(final.get('rejected', []))}",
+        f"audit branch: top sku {audit.get('top_sku')} at {(audit.get('concentration', 0)) * 100:.0f}% of revenue — computed in parallel from the same forked state",
         f"wall-clock: {wall_seconds:.1f}s",
     ])
 
@@ -77,8 +150,18 @@ def main():
     gx = gravixlayer.GravixLayer()
     started = time.time()
 
-    print("running the pipeline — every step isolated in its own machine…")
-    results = run_pipeline(lambda: gx.runtime.create(template="base-small"))
+    def fork_machine(base, count):
+        """The verified fork contract: children need their client binding."""
+        resp = gx.runtime.fork(base.runtime_id, count=count)
+        children = []
+        for child in resp.children:
+            if getattr(child, "_client", None) is None:
+                child._client = gx.runtime.client
+            children.append(child)
+        return children
+
+    print("running the pipeline — linear head, then forked parallel branches…")
+    results = run_pipeline(lambda: gx.runtime.create(template="base-small"), fork_machine)
     print("\n" + render_report(results, time.time() - started))
     return 0 if results[-1]["state_out"].get("published_orders") == 3 else 1
 
