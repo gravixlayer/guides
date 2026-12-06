@@ -1,6 +1,7 @@
 sequential baseline: 3 tickets, one machine at a time…
 fleet run: 3 tickets, all machines in parallel…
+
 tickets: 3, all machines destroyed in every run
-sequential: 11.5s total work, 3/3 tickets green
-fleet:       4.0s wall clock (slowest machine), 3/3 tickets green
-speedup:     2.9x wall-clock from fleet parallelism
+sequential: 11.2s total work, 3/3 tickets green
+fleet:       3.7s wall clock (slowest machine), 3/3 tickets green
+speedup:     3.0x wall-clock from fleet parallelism

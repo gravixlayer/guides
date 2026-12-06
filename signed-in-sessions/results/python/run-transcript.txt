@@ -1,0 +1,10 @@
+starting the portal and the primary machine…
+signing in once — the only authentication event…
+fanning out 3 worker sessions — zero additional logins…
+
+sign-in events: 1 — worker sessions: 3, all authenticated
+session token: captured once, injected 3 times (ops%40ex…)
+  worker 1: signed in as ops@example.com, sees "balance: $48,210.55"
+  worker 2: signed in as ops@example.com, sees "balance: $48,210.55"
+  worker 3: signed in as ops@example.com, sees "balance: $48,210.55"
+wall-clock: 15.1s — parallel workers, zero additional logins
