@@ -14,3 +14,4 @@ ISSUES.md
 # runtime output when users run implementations locally — committed verified
 # evidence lives in results/<language>/, never mixed with local run output
 artifacts/
+__pycache__/
