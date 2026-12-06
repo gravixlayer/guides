@@ -95,14 +95,39 @@ def test_work_ticket_agent_repairs_and_suite_goes_green():
     assert "rt-1:agent" in log and "rt-1:pytest" in log
 
 
-def test_run_fleet_one_machine_per_ticket_all_destroyed():
+class FakeFleetClient:
+    """Faithful fork: children start as byte-identical copies of the base
+    tree — green across the fleet is itself the fork fidelity proof."""
+
+    def __init__(self, log):
+        self.log = log
+        self.creates = 0
+
+    def create(self):
+        self.creates += 1
+        return FakeRuntime(self.log, f"rt-{self.creates}")
+
+    def fork(self, base, count):
+        children = []
+        for i in range(count):
+            child = FakeRuntime(self.log, f"{base.runtime_id}-fork{i}")
+            child.tree.update(base.tree)
+            children.append(child)
+        self.log.append(f"{base.runtime_id}:fork")
+        return children
+
+
+def test_run_fleet_prepare_once_fork_workers_all_destroyed():
     log = []
-    create = fake_create_factory(log)
-    results = run_fleet(create, 4)
+    client = FakeFleetClient(log)
+    results = run_fleet(client, 4)
     assert len(results) == 4
-    assert create.count() == 4
+    assert client.creates == 1  # ONE create — the rest are forks
     assert all(r["tests_passed"] for r in results)
-    assert len([l for l in log if l.endswith(":kill")]) == 4
+    assert len([l for l in log if l.endswith(":pip")]) == 1  # install paid exactly once
+    assert len([l for l in log if l.endswith(":fork")]) == 1
+    assert len([l for l in log if l.endswith(":agent")]) == 4  # every worker really worked
+    assert len([l for l in log if l.endswith(":kill")]) == 4  # base + 3 forks destroyed
 
 
 def test_run_sequential_same_verdicts_all_destroyed():

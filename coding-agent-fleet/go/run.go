@@ -13,19 +13,19 @@ func main() {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
-	create, err := realCreate()
+	client, err := realFleetClient()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
 	fmt.Printf("sequential baseline: %d tickets, one machine at a time…\n", tickets)
-	seq, err := runSequential(create, tickets)
+	seq, err := runSequential(client.create, tickets)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("fleet run: %d tickets, all machines in parallel…\n", tickets)
-	fleet, err := runFleet(create, tickets)
+	fmt.Printf("fleet run: %d tickets across a forked fleet, install paid once…\n", tickets)
+	fleet, err := runFleet(client, tickets)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)

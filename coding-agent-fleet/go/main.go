@@ -119,18 +119,18 @@ func tail(s string, n int) string {
 	return s
 }
 
-// workTicket runs one machine's full assignment: plant the broken tree, the
-// agent works, the suite decides, the diff comes back. The caller destroys
-// the machine.
-func workTicket(m machine, ticket int) (ticketResult, error) {
-	started := time.Now()
+// prepareTicket plants the broken tree, the agent, and dependencies. In the
+// fleet path this runs ONCE on the base machine — fork clones the prepared
+// environment byte-for-byte, so the install cost is paid once regardless of
+// fleet width. Returns the broken calc source for later diffing.
+func prepareTicket(m machine) (string, error) {
 	dir := "/workspace/repo"
 	if _, err := m.runCmd("sh", []string{"-c", "mkdir -p " + dir}, 15); err != nil {
-		return ticketResult{}, err
+		return "", err
 	}
 	broken, err := injectDefect(repoFiles["calc.py"])
 	if err != nil {
-		return ticketResult{}, err
+		return "", err
 	}
 	names := make([]string, 0, len(repoFiles))
 	for name := range repoFiles {
@@ -143,25 +143,33 @@ func workTicket(m machine, ticket int) (ticketResult, error) {
 			body = broken
 		}
 		if err := m.writeFile(dir+"/"+name, body); err != nil {
-			return ticketResult{}, err
+			return "", err
 		}
 	}
 	if err := m.writeFile("/workspace/agent.py", agentScript); err != nil {
-		return ticketResult{}, err
+		return "", err
 	}
-	r, err := m.runCmd("python3", []string{"-m", "pip", "install", "--quiet", "-r", dir + "/requirements.txt"}, 300)
+	deps, err := m.runCmd("python3", []string{"-m", "pip", "install", "--quiet", "-r", dir + "/requirements.txt"}, 300)
 	if err != nil {
-		return ticketResult{}, err
+		return "", err
 	}
-	if err := checked(r, "dependency install"); err != nil {
-		return ticketResult{}, err
+	if err := checked(deps, "dependency install"); err != nil {
+		return "", err
 	}
+	return broken, nil
+}
+
+// executeTicket runs one machine's assignment on an already-prepared tree:
+// the agent works, the suite decides, the diff comes back.
+func executeTicket(m machine, ticket int, broken string) (ticketResult, error) {
+	started := time.Now()
+	dir := "/workspace/repo"
 	cmd, args := agentCommand()
-	r, err = m.runCmd(cmd, args, 120)
+	work, err := m.runCmd(cmd, args, 120)
 	if err != nil {
 		return ticketResult{}, err
 	}
-	if err := checked(r, fmt.Sprintf("agent on ticket %d", ticket)); err != nil {
+	if err := checked(work, fmt.Sprintf("agent on ticket %d", ticket)); err != nil {
 		return ticketResult{}, err
 	}
 	tests, err := m.runCmd("python3", []string{"-m", "pytest", "-q", dir + "/test_calc.py"}, 120)
@@ -183,6 +191,16 @@ func workTicket(m machine, ticket int) (ticketResult, error) {
 	}, nil
 }
 
+// workTicket prepares and executes in one machine — the sequential control's
+// unit of work. The caller destroys the machine.
+func workTicket(m machine, ticket int) (ticketResult, error) {
+	broken, err := prepareTicket(m)
+	if err != nil {
+		return ticketResult{}, err
+	}
+	return executeTicket(m, ticket, broken)
+}
+
 func killQuietly(m machine) {
 	if err := m.kill(); err != nil {
 		fmt.Printf("cleanup failure %s: %v\n", m.id(), err)
@@ -190,31 +208,50 @@ func killQuietly(m machine) {
 }
 
 // runFleet: one ticket per machine, all in parallel, all destroyed.
-func runFleet(create func() (machine, error), tickets int) ([]ticketResult, error) {
-	machines := make([]machine, tickets)
-	for i := range machines {
-		m, err := create()
-		if err != nil {
-			for j := 0; j < i; j++ {
-				killQuietly(machines[j])
-			}
-			return nil, err
-		}
-		machines[i] = m
+// fleetClient abstracts machine provisioning: the SDK implementation is in
+// sdk.go, fakes in main_test.go. fork returns byte-identical copies of the
+// base machine — the load-bearing primitive of the fleet pattern.
+type fleetClient interface {
+	create() (machine, error)
+	fork(base machine, count int) ([]machine, error)
+}
+
+// runFleet prepares ONE base machine — broken tree, agent, dependencies —
+// then forks it into identical workers, one ticket each. The install cost is
+// paid once regardless of fleet width, and every worker starts byte-identical,
+// so a ticket's verdict is attributable to the agent, not the environment.
+func runFleet(client fleetClient, tickets int) ([]ticketResult, error) {
+	base, err := client.create()
+	if err != nil {
+		return nil, err
 	}
+	machines := []machine{base}
 	defer func() {
 		for _, m := range machines {
-			killQuietly(m)
+			if m != nil {
+				killQuietly(m)
+			}
 		}
 	}()
-	results := make([]ticketResult, tickets)
-	errs := make([]error, tickets)
+	broken, err := prepareTicket(base)
+	if err != nil {
+		return nil, err
+	}
+	if tickets > 1 {
+		children, err := client.fork(base, tickets-1)
+		if err != nil {
+			return nil, err
+		}
+		machines = append(machines, children...)
+	}
+	results := make([]ticketResult, len(machines))
+	errs := make([]error, len(machines))
 	var wg sync.WaitGroup
 	for i, m := range machines {
 		wg.Add(1)
 		go func(i int, m machine) {
 			defer wg.Done()
-			r, err := workTicket(m, i)
+			r, err := executeTicket(m, i, broken)
 			results[i] = r
 			errs[i] = err
 		}(i, m)

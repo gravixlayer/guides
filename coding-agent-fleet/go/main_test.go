@@ -21,6 +21,15 @@ func (f *fakeMachine) writeFile(path, content string) error {
 	return nil
 }
 
+func calcKey(tree map[string]string) string {
+	for k := range tree {
+		if strings.HasSuffix(k, "/calc.py") {
+			return k
+		}
+	}
+	return ""
+}
+
 func (f *fakeMachine) runCmd(command string, args []string, timeout int) (cmdResult, error) {
 	joined := strings.Join(args, " ")
 	switch {
@@ -30,19 +39,15 @@ func (f *fakeMachine) runCmd(command string, args []string, timeout int) (cmdRes
 		*f.log = append(*f.log, f.rid+":pip")
 		return cmdResult{success: true}, nil
 	case strings.Contains(joined, "agent.py"):
-		for k, v := range f.tree {
-			if strings.HasSuffix(k, "calc.py") {
-				f.tree[k] = strings.Replace(v, "return a * b + 1", "return a * b", 1)
-			}
+		if k := calcKey(f.tree); k != "" {
+			f.tree[k] = strings.Replace(f.tree[k], "return a * b + 1", "return a * b", 1)
 		}
 		*f.log = append(*f.log, f.rid+":agent")
 		return cmdResult{success: true, stdout: "agent applied 1 edit\n"}, nil
 	case strings.Contains(joined, "pytest"):
 		green := false
-		for k, v := range f.tree {
-			if strings.HasSuffix(k, "calc.py") && strings.Contains(v, "return a * b\n") {
-				green = true
-			}
+		if k := calcKey(f.tree); k != "" && strings.Contains(f.tree[k], "return a * b\n") {
+			green = true
 		}
 		*f.log = append(*f.log, f.rid+":pytest")
 		if green {
@@ -50,10 +55,8 @@ func (f *fakeMachine) runCmd(command string, args []string, timeout int) (cmdRes
 		}
 		return cmdResult{success: true, stdout: "1 failed", exitCode: 1}, nil
 	case strings.Contains(joined, "cat "):
-		for k, v := range f.tree {
-			if strings.HasSuffix(k, "calc.py") {
-				return cmdResult{success: true, stdout: v}, nil
-			}
+		if k := calcKey(f.tree); k != "" {
+			return cmdResult{success: true, stdout: f.tree[k]}, nil
 		}
 		return cmdResult{success: true}, nil
 	}
@@ -71,6 +74,48 @@ func fakeFactory(log *[]string) (func() (machine, error), func() int) {
 		n++
 		return &fakeMachine{tree: map[string]string{}, log: log, rid: "rt"}, nil
 	}, func() int { return n }
+}
+
+// fakeFleetClient implements the fork contract faithfully: children start as
+// byte-identical copies of the base tree — green across the fleet is itself
+// the fork fidelity proof.
+type fakeFleetClient struct {
+	log     *[]string
+	creates int
+	n       int
+}
+
+func (c *fakeFleetClient) create() (machine, error) {
+	c.creates++
+	c.n++
+	return &fakeMachine{tree: map[string]string{}, log: c.log, rid: "rt-" + itoa(c.n)}, nil
+}
+
+func (c *fakeFleetClient) fork(base machine, count int) ([]machine, error) {
+	parent := base.(*fakeMachine)
+	children := make([]machine, 0, count)
+	for i := 0; i < count; i++ {
+		c.n++
+		child := &fakeMachine{tree: map[string]string{}, log: c.log, rid: "rt-" + itoa(c.n)}
+		for k, v := range parent.tree {
+			child.tree[k] = v
+		}
+		children = append(children, child)
+	}
+	*c.log = append(*c.log, base.id()+":fork")
+	return children, nil
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	digits := ""
+	for n > 0 {
+		digits = string(rune('0'+n%10)) + digits
+		n /= 10
+	}
+	return digits
 }
 
 func countKills(log []string) int {
@@ -138,13 +183,39 @@ func TestWorkTicket(t *testing.T) {
 
 func TestRunFleet(t *testing.T) {
 	log := []string{}
-	create, count := fakeFactory(&log)
-	results, err := runFleet(create, 4)
+	client := &fakeFleetClient{log: &log}
+	results, err := runFleet(client, 4)
 	if err != nil {
 		t.Fatalf("runFleet: %v", err)
 	}
-	if len(results) != 4 || count() != 4 {
-		t.Fatalf("expected 4 machines/4 results, got %d/%d", count(), len(results))
+	if len(results) != 4 {
+		t.Fatalf("expected 4 results, got %d", len(results))
+	}
+	if client.creates != 1 {
+		t.Fatalf("fleet must create ONE base and fork the rest, got %d creates", client.creates)
+	}
+	pips := 0
+	forks := 0
+	agents := 0
+	for _, l := range log {
+		if strings.HasSuffix(l, ":pip") {
+			pips++
+		}
+		if strings.HasSuffix(l, ":fork") {
+			forks++
+		}
+		if strings.HasSuffix(l, ":agent") {
+			agents++
+		}
+	}
+	if pips != 1 {
+		t.Fatalf("install cost must be paid exactly once, got %d", pips)
+	}
+	if forks != 1 {
+		t.Fatalf("expected exactly one fork fan-out, got %d", forks)
+	}
+	if agents != 4 {
+		t.Fatalf("every worker must really work, got %d agent runs", agents)
 	}
 	for _, r := range results {
 		if !r.testsPassed {

@@ -35,16 +35,31 @@ function fakeRuntime(log: string[], id: string): RuntimeLike & { tree: Map<strin
       }
       return { success: true, stdout: "", stderr: "", exitCode: 0 };
     },
+    async fork(opts: { count: number }) {
+      // faithful fork: children start as byte-identical copies of this tree
+      const children = [];
+      for (let i = 0; i < opts.count; i++) {
+        const child = fakeRuntime(log, `${id}-fork${i}`);
+        for (const [k, v] of tree) child.tree.set(k, v);
+        registry.set(child.runtimeId, child);
+        children.push({ runtimeId: child.runtimeId });
+      }
+      log.push(`${id}:fork`);
+      return { children };
+    },
     async kill() { log.push(`${id}:kill`); },
   };
 }
+
+const registry = new Map<string, RuntimeLike>();
 
 function fakeClient(log: string[]): ClientLike & { machines: number } {
   let n = 0;
   const tracker = { machines: 0 };
   return {
     get machines() { return n; },
-    async create() { n += 1; return fakeRuntime(log, `rt-${n}`); },
+    async create() { n += 1; const m = fakeRuntime(log, `rt-${n}`); registry.set(m.runtimeId, m); return m; },
+    async connect(runtimeId: string) { const m = registry.get(runtimeId); if (!m) throw new Error(`no such machine ${runtimeId}`); return m; },
   } as ClientLike & { machines: number };
 }
 
@@ -79,14 +94,27 @@ test("workTicket: red when the agent never ran — verdicts are attributable", a
   assert.ok(treeless instanceof Error); // with no tree at all the run must fail loudly, never report green
 });
 
-test("runFleet: one machine per ticket, parallel, every machine destroyed", async () => {
+test("runFleet: one prepared base forked into workers — install cost paid once", async () => {
   const log: string[] = [];
   const client = fakeClient(log);
   const results = await runFleet(client, 4);
   assert.equal(results.length, 4);
-  assert.equal(client.machines, 4);
+  assert.equal(client.machines, 1); // ONE create — the rest are forks
   assert.ok(results.every((r) => r.testsPassed));
-  assert.equal(log.filter((l) => l.endsWith(":kill")).length, 4);
+  assert.equal(log.filter((l) => l.endsWith(":pip")).length, 1); // install paid exactly once
+  assert.equal(log.filter((l) => l.endsWith(":fork")).length, 1);
+  assert.equal(log.filter((l) => l.endsWith(":agent")).length, 4); // every worker really worked
+  assert.equal(log.filter((l) => l.endsWith(":kill")).length, 4); // base + 3 forks all destroyed
+});
+
+test("runFleet: forked workers inherit the prepared tree byte-identically", async () => {
+  const log: string[] = [];
+  const client = fakeClient(log);
+  await runFleet(client, 3);
+  // agents only succeed because the broken tree arrived via fork — green across
+  // the fleet is itself the byte-identity proof (a bare child could not run pytest)
+  const agents = log.filter((l) => l.endsWith(":agent"));
+  assert.equal(agents.length, 3);
 });
 
 test("runSequential: same verdicts, one machine at a time, all destroyed", async () => {

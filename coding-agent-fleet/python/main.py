@@ -75,10 +75,11 @@ def _checked(result, what):
     return result
 
 
-def work_ticket(sandbox, ticket):
-    """One machine's full assignment: plant the broken tree, agent works,
-    test, extract the diff. The machine is destroyed by the caller."""
-    started = time.time()
+def prepare_ticket(sandbox):
+    """Prepare a machine with the broken tree, the agent, and dependencies.
+    In the fleet path this runs ONCE on the base machine — fork clones the
+    prepared environment byte-for-byte, so the install cost is paid once
+    regardless of fleet width."""
     d = "/workspace/repo"
     sandbox.run_command("sh", args=["-c", f"mkdir -p {d}"], timeout=15)
     broken_calc = inject_defect(REPO["calc.py"])
@@ -86,6 +87,14 @@ def work_ticket(sandbox, ticket):
         sandbox.file.write(f"{d}/{name}", broken_calc if name == "calc.py" else content)
     sandbox.file.write("/workspace/agent.py", AGENT_SCRIPT)
     _checked(sandbox.run_command("python3", args=["-m", "pip", "install", "--quiet", "-r", f"{d}/requirements.txt"], timeout=300), "dependency install")
+    return broken_calc
+
+
+def execute_ticket(sandbox, ticket, broken_calc):
+    """One machine's assignment on an already-prepared tree: agent works,
+    test, extract the diff. The machine is destroyed by the caller."""
+    started = time.time()
+    d = "/workspace/repo"
     cmd, args = agent_command()
     _checked(sandbox.run_command(cmd, args=args, timeout=120), f"agent on ticket {ticket}")
     tests = sandbox.run_command("python3", args=["-m", "pytest", "-q", f"{d}/test_calc.py"], timeout=120)
@@ -101,6 +110,12 @@ def work_ticket(sandbox, ticket):
     }
 
 
+def work_ticket(sandbox, ticket):
+    """Prepare + execute in one machine — the sequential control's unit of work."""
+    broken_calc = prepare_ticket(sandbox)
+    return execute_ticket(sandbox, ticket, broken_calc)
+
+
 def _kill_quietly(sandbox):
     try:
         sandbox.kill()
@@ -108,13 +123,23 @@ def _kill_quietly(sandbox):
         print(f"cleanup failure {sandbox.runtime_id}: {e}", file=sys.stderr)
 
 
-def run_fleet(client_create, tickets):
-    """One ticket per machine, all machines in parallel, every machine
-    destroyed regardless of outcome."""
-    machines = [client_create() for _ in range(tickets)]
+def run_fleet(client, tickets):
+    """The fleet pattern: prepare ONE base machine, fork it into identical
+    workers, one ticket each. Fork is load-bearing: the install cost is paid
+    once regardless of fleet width, and every worker starts byte-identical,
+    so a ticket's verdict is attributable to the agent, not the environment.
+
+    `client` provides create(), fork(runtime_id, count), and connect(runtime_id)
+    — the real implementations live in the entrypoint, fakes in the tests."""
+    base = client.create()
+    machines = [base]
     try:
-        with ThreadPoolExecutor(max_workers=tickets) as pool:
-            return list(pool.map(lambda mt: work_ticket(*mt), zip(machines, range(tickets))))
+        broken_calc = prepare_ticket(base)
+        if tickets > 1:
+            children = client.fork(base, tickets - 1)
+            machines.extend(children)
+        with ThreadPoolExecutor(max_workers=len(machines)) as pool:
+            return list(pool.map(lambda mt: execute_ticket(mt[0], mt[1], broken_calc), zip(machines, range(len(machines)))))
     finally:
         for m in machines:
             _kill_quietly(m)
@@ -153,13 +178,30 @@ def main():
     args = parse_args(sys.argv[1:])
     client = gravixlayer.GravixLayer()
 
-    def create():
-        return client.runtime.create(template="base-small")
+    class FleetClient:
+        """The verified fork contract: gx.runtime.fork returns children that
+        need their _client bound before use."""
+
+        def create(self):
+            return client.runtime.create(template="base-small")
+
+        def fork(self, base, count):
+            resp = client.runtime.fork(base.runtime_id, count=count)
+            children = []
+            for child in resp.children:
+                if getattr(child, "_client", None) is None:
+                    child._client = client.runtime.client
+                children.append(child)
+            if len(children) != count:
+                raise RuntimeError(f"fork failures: expected {count} children, got {len(children)}")
+            return children
+
+    fleet_client = FleetClient()
 
     print(f"sequential baseline: {args['tickets']} tickets, one machine at a time…")
-    seq = run_sequential(create, args["tickets"])
-    print(f"fleet run: {args['tickets']} tickets, all machines in parallel…")
-    fleet = run_fleet(create, args["tickets"])
+    seq = run_sequential(lambda: fleet_client.create(), args["tickets"])
+    print(f"fleet run: {args['tickets']} tickets across a forked fleet, install paid once…")
+    fleet = run_fleet(fleet_client, args["tickets"])
     print("\n" + render_report(seq, fleet))
     return 0 if all(r["tests_passed"] for r in seq + fleet) else 1
 

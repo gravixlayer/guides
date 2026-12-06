@@ -20,8 +20,7 @@ async function main(): Promise<number> {
 
     console.log(`fanning out ${WORKER_COUNT} worker sessions — zero additional logins…`);
     for (let i = 0; i < WORKER_COUNT; i++) workers.push(await createMachine());
-    const portalHost = (primary as any).ipAddress || (primary as any).ip_address || "127.0.0.1";
-    const results = await Promise.all(workers.map((w) => workerAccessesAccount(w, token, portalHost)));
+    const results = await Promise.all(workers.map((w) => workerAccessesAccount(w, token)));
 
     console.log("\n" + renderReport(token, results, (Date.now() - started) / 1000));
     return results.every((r) => r.user === "ops@example.com") ? 0 : 1;

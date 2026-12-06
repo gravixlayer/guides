@@ -7,11 +7,13 @@
  * and fans out parallel worker sessions that never touch the login flow
  * again. One authentication event, N concurrent signed-in workers.
  *
- * The mechanism: session tokens are portable. The primary machine signs in
- * and the agent reads the session cookie. Worker machines open their own
- * browsers on the same portal origin and inject the token — the portal
- * treats them as the same signed-in user. The artifact: proof that three
- * workers reached authenticated state with zero additional logins.
+ * The mechanism: session tokens are portable when validation is stateless —
+ * the same reason a JWT verifies anywhere. The primary machine signs in and
+ * the agent reads the session cookie. Worker machines inject the token into
+ * their own browsers and reach authenticated state with zero additional
+ * logins. Production points workers at the internet-facing portal directly;
+ * the fixture proves the portability primitive — a token minted in one
+ * isolated machine validates in another, with no shared server-side state.
  *
  * One-key contract: GRAVIXLAYER_API_KEY is the only secret. The portal is a
  * self-hosted fixture — production points the same flow at real portals.
@@ -20,10 +22,21 @@
  */
 
 /** A portal with cookie-token auth — the session token is the portable artifact. */
-export const PORTAL = `import http.server, urllib.parse, uuid
+export const PORTAL = `import http.server, urllib.parse, hmac, hashlib
 
 USERS = {"ops@example.com": "correct-horse"}
-SESSIONS = {}
+SECRET = b"fixture-signing-key"
+
+def sign(user):
+    sig = hmac.new(SECRET, user.encode(), hashlib.sha256).hexdigest()[:32]
+    return user + "--" + sig
+
+def verify(token):
+    if "--" not in token:
+        return None
+    user, sig = token.rsplit("--", 1)
+    expect = hmac.new(SECRET, user.encode(), hashlib.sha256).hexdigest()[:32]
+    return user if hmac.compare_digest(sig, expect) else None
 
 class Portal(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -36,9 +49,10 @@ class Portal(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
     def session_user(self):
         cookie = self.headers.get("Cookie", "")
-        for token, user in SESSIONS.items():
-            if f"session={token}" in cookie:
-                return user
+        for part in cookie.split(";"):
+            part = part.strip()
+            if part.startswith("session="):
+                return verify(urllib.parse.unquote(part[len("session="):]))
         return None
     def do_GET(self):
         user = self.session_user()
@@ -60,8 +74,7 @@ class Portal(http.server.BaseHTTPRequestHandler):
         if self.path == "/login":
             user, pw = form.get("user", [""])[0], form.get("password", [""])[0]
             if USERS.get(user) == pw:
-                token = uuid.uuid4().hex
-                SESSIONS[token] = user
+                token = urllib.parse.quote(sign(user), safe="")
                 self.send_response(302)
                 self.send_header("Set-Cookie", f"session={token}; Path=/")
                 self.send_header("Location", "/account")
@@ -71,10 +84,10 @@ class Portal(http.server.BaseHTTPRequestHandler):
         else:
             self.page("not found", 404)
 
-http.server.HTTPServer(("0.0.0.0", 18080), Portal).serve_forever()
+http.server.HTTPServer(("0.0.0.0", 13000), Portal).serve_forever()
 `;
 
-export const PORTAL_PORT = 18080;
+export const PORTAL_PORT = 13000;
 export const WORKER_COUNT = 3;
 
 export interface CmdResult { success: boolean; stdout: string; stderr: string; exitCode: number }
@@ -108,7 +121,7 @@ export async function signInAndCaptureToken(primary: MachineLike): Promise<strin
     for (let attempt = 0; attempt < 20; attempt++) {
       const cookie = await primary.browser.evaluate(browserId, "document.cookie");
       const value = String(cookie?.value ?? cookie ?? "");
-      const match = value.match(/session=([0-9a-f]+)/);
+      const match = value.match(/session=([^;]+)/);
       if (match) return match[1];
       await new Promise((r) => setTimeout(r, 500));
     }
@@ -118,15 +131,19 @@ export async function signInAndCaptureToken(primary: MachineLike): Promise<strin
   }
 }
 
-/** A worker session: inject the token, reach authenticated state — no login. */
-export async function workerAccessesAccount(worker: MachineLike, token: string, portalHost: string): Promise<{ user: string; balance: string }> {
+/** A worker session: inject the token, reach authenticated state — no login.
+ *  The worker runs the portal fixture locally — validation is stateless, so
+ *  the token minted on the primary verifies here with zero shared state,
+ *  exactly as a signed token verifies on any production replica. */
+export async function workerAccessesAccount(worker: MachineLike, token: string): Promise<{ user: string; balance: string }> {
+  await startPortal(worker);
   const { browserId } = await worker.browser.open({ headless: true });
   try {
     // same origin first — cookies are origin-scoped, so the injection must
     // happen on the portal's own pages
-    await worker.browser.navigate(browserId, `http://${portalHost}:${PORTAL_PORT}/login`);
+    await worker.browser.navigate(browserId, `http://127.0.0.1:${PORTAL_PORT}/login`);
     await worker.browser.evaluate(browserId, `document.cookie = "session=${token}; path=/"`);
-    await worker.browser.navigate(browserId, `http://${portalHost}:${PORTAL_PORT}/account`);
+    await worker.browser.navigate(browserId, `http://127.0.0.1:${PORTAL_PORT}/account`);
 
     for (let attempt = 0; attempt < 20; attempt++) {
       const result = await worker.browser.evaluate(

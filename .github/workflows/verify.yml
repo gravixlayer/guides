@@ -8,6 +8,66 @@ permissions:
   contents: write
 
 jobs:
+  originality-gates:
+    # Rule 9 made executable: the originality/compliance audit is a CI gate,
+    # not a quarterly read-through. Fast, no secrets, fails the pipeline early.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: no competitor references in any published surface
+        run: |
+          # word-boundary scan of sources, docs, and fixtures. UUIDs are noise —
+          # exclude hexstrings that merely contain a name as a substring by
+          # requiring a non-hex boundary on both sides.
+          pattern='\b(e2b|modal|replit|replicated\b|codesandbox|gitpod|daytona|webassembly\.io|fly\.io|firecracker\.dev)\b'
+          hits=$(grep -rniE "$pattern" --include='*.ts' --include='*.py' --include='*.go' --include='*.md' --include='*.json' . 2>/dev/null | grep -vE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}' || true)
+          if [ -n "$hits" ]; then echo "competitor references found:"; echo "$hits"; exit 1; fi
+      - name: no secrets committed anywhere
+        run: |
+          hits=$(grep -rnE 'gl_sk_[A-Za-z0-9_-]{20,}' . 2>/dev/null | grep -v 'GRAVIXLAYER_API_KEY=' || true)
+          if [ -n "$hits" ]; then echo "api keys committed:"; echo "$hits"; exit 1; fi
+      - name: every guide carries provenance (CREDITS.md)
+        run: |
+          missing=0
+          for d in */; do
+            [ -f "$d/README.md" ] || continue
+            case "$d" in .github|node_modules) continue;; esac
+            if [ ! -f "$d/CREDITS.md" ]; then echo "missing CREDITS.md: $d"; missing=1; fi
+          done
+          [ "$missing" -eq 0 ]
+      - name: dependencies stay within the reviewed permissive allowlist
+        run: |
+          # the estate's dependency surface is deliberately tiny. Anything new
+          # fails here and requires explicit license + provenance review — this
+          # is the gate that keeps "depend, don't copy" and "no copyleft" real.
+          python3 - <<'EOF'
+          import json, glob, sys
+          ALLOWED = {"gravixlayer", "tsx", "typescript", "@types/node", "pytest"}
+          bad = []
+          for pj in glob.glob("*/typescript/package.json"):
+              d = json.load(open(pj))
+              for k in list(d.get("dependencies", {})) + list(d.get("devDependencies", {})):
+                  if k not in ALLOWED:
+                      bad.append(f"{pj}: {k}")
+          for rq in glob.glob("*/python/requirements.txt"):
+              for line in open(rq):
+                  line = line.strip().split("=")[0].split(">")[0].split("<")[0].split("[")[0]
+                  if line and not line.startswith("#") and line not in ALLOWED and line != "gravixlayer":
+                      bad.append(f"{rq}: {line}")
+          for gm in glob.glob("*/go/go.mod"):
+              for line in open(gm):
+                  line = line.strip()
+                  if line.startswith("github.com/") and "gravixlayer" not in line:
+                      bad.append(f"{gm}: {line.split()[0]}")
+                  if line.startswith("golang.org/") or line.startswith("gopkg.in/"):
+                      bad.append(f"{gm}: {line.split()[0]}")
+          if bad:
+              print("unreviewed dependencies — review license+provenance, then extend the allowlist:")
+              print("\n".join(bad))
+              sys.exit(1)
+          print("dependency surface: reviewed allowlist only")
+          EOF
+
   verify:
     runs-on: ubuntu-latest
     strategy:

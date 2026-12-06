@@ -67,10 +67,12 @@ export interface RuntimeLike {
   runtimeId: string;
   file: { write(path: string, content: string): Promise<unknown>; read?(path: string): Promise<string> };
   runCmd(cmd: string, opts: { args?: string[]; timeout?: number }): Promise<CmdResult>;
+  fork?(opts: { count: number }): Promise<{ children: Array<{ runtimeId?: string }> }>;
   kill(): Promise<unknown>;
 }
 export interface ClientLike {
   create(opts?: { forkOf?: string }): Promise<RuntimeLike>;
+  connect?(runtimeId: string): Promise<RuntimeLike>;
 }
 
 export interface TicketResult {
@@ -96,10 +98,11 @@ export function diffLines(before: string, after: string, path: string): string {
   return out.join("\n") + "\n";
 }
 
-/** One machine's full assignment: plant the broken tree, let the agent work,
- *  test, extract the diff. The machine is always destroyed by the caller. */
-export async function workTicket(sandbox: RuntimeLike, ticket: number): Promise<TicketResult> {
-  const started = Date.now();
+/** Prepare a machine with the broken tree, the agent, and its dependencies.
+ *  In the fleet path this runs ONCE on the base machine — fork clones the
+ *  prepared environment byte-for-byte, so the install cost is paid once
+ *  regardless of fleet width. In the sequential control it runs per ticket. */
+export async function prepareTicket(sandbox: RuntimeLike): Promise<string> {
   const dir = "/workspace/repo";
   await sandbox.runCmd("sh", { args: ["-c", `mkdir -p ${dir}`], timeout: 15 });
   const brokenCalc = injectDefect(REPO["calc.py"]);
@@ -110,6 +113,14 @@ export async function workTicket(sandbox: RuntimeLike, ticket: number): Promise<
   await sandbox.file.write("/workspace/agent.py", AGENT_SCRIPT);
   const deps = await sandbox.runCmd("python3", { args: ["-m", "pip", "install", "--quiet", "-r", `${dir}/requirements.txt`], timeout: 300 });
   if (!deps.success) throw new Error(`dependency install failed: ${deps.stderr.slice(-300)}`);
+  return brokenCalc;
+}
+
+/** One machine's assignment on an already-prepared tree: let the agent work,
+ *  test, extract the diff. The machine is always destroyed by the caller. */
+export async function executeTicket(sandbox: RuntimeLike, ticket: number, brokenCalc: string): Promise<TicketResult> {
+  const started = Date.now();
+  const dir = "/workspace/repo";
   const agent = agentCommand();
   const work = await sandbox.runCmd(agent.cmd, { args: agent.args, timeout: 120 });
   if (!work.success) throw new Error(`agent failed on ticket ${ticket}: ${work.stderr.slice(-300)}`);
@@ -120,25 +131,43 @@ export async function workTicket(sandbox: RuntimeLike, ticket: number): Promise<
   return { ticket, patch, testsPassed: tests.exitCode === 0, seconds: (Date.now() - started) / 1000 };
 }
 
+/** Prepare + execute in one machine — the sequential control's unit of work. */
+export async function workTicket(sandbox: RuntimeLike, ticket: number): Promise<TicketResult> {
+  const brokenCalc = await prepareTicket(sandbox);
+  return executeTicket(sandbox, ticket, brokenCalc);
+}
+
 async function killQuietly(s: RuntimeLike): Promise<void> {
   try { await s.kill(); } catch (e) { console.error(`cleanup failure ${s.runtimeId}: ${e instanceof Error ? e.message : String(e)}`); }
 }
 
-/** The fleet pattern: one ticket per machine, all machines in parallel.
- *  Production forks from a prepared base so the clone cost is paid once —
- *  here the tree is small enough to write per machine, and the parallelism
- *  is the point. */
+/** The fleet pattern: prepare ONE base machine — broken tree, agent,
+ *  dependencies installed — then fork it into identical workers, one ticket
+ *  each. Fork is load-bearing here, not decoration: the install cost is paid
+ *  once regardless of fleet width, and every worker starts byte-identical,
+ *  so a ticket's verdict is attributable to the agent, not the environment. */
 export async function runFleet(client: ClientLike, tickets: number): Promise<TicketResult[]> {
-  const machines = await Promise.all(Array.from({ length: tickets }, () => client.create()));
+  const base = await client.create();
+  const machines: RuntimeLike[] = [base];
   try {
-    return await Promise.all(machines.map((m, i) => workTicket(m, i)));
+    const brokenCalc = await prepareTicket(base);
+    if (tickets > 1) {
+      if (!base.fork || !client.connect) throw new Error("fleet requires fork support — the client cannot fork machines");
+      const response = await base.fork({ count: tickets - 1 });
+      const infos = response.children.filter((c) => typeof c.runtimeId === "string");
+      if (infos.length !== response.children.length) throw new Error(`fork failures: ${JSON.stringify(response.children)}`);
+      const children = await Promise.all(infos.map((i) => client.connect!(i.runtimeId!)));
+      machines.push(...children);
+    }
+    return await Promise.all(machines.map((m, i) => executeTicket(m, i, brokenCalc)));
   } finally {
     await Promise.all(machines.map(killQuietly));
   }
 }
 
-/** Sequential baseline: same tickets, one machine at a time — the control
- *  that makes the fleet's speedup a measurement rather than a claim. */
+/** Sequential baseline: same tickets, one machine at a time — created,
+ *  prepared, worked, destroyed per ticket. The honest control: everything
+ *  the fleet amortizes, the baseline pays in full, every time. */
 export async function runSequential(client: ClientLike, tickets: number): Promise<TicketResult[]> {
   const out: TicketResult[] = [];
   for (let t = 0; t < tickets; t++) {

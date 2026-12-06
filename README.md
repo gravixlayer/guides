@@ -7,7 +7,7 @@ tests, and verified results included. No snippets-in-a-blog-post.
 ```
 git clone https://github.com/gravixlayer/guides.git && cd guides/<guide-dir>
 export GRAVIXLAYER_API_KEY=...              # the only secret you need
-cd typescript && npm install && npm start
+cd typescript && npm install && npm start   # or: python/, go/
 ```
 
 Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
@@ -24,12 +24,23 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Pause and resume agents](pause-resume-agents/) | Pauses a running machine mid-task and resumes it later exactly where it stopped — memory and in-flight state intact | ~5 |
 | [Instant dev environments](instant-dev-environments/) | Snapshots a ready-to-use dev environment and boots new copies in milliseconds instead of reinstalling everything — measured 32.5x faster than a cold boot | ~10 |
 | [OSWorld evaluation](osworld-evaluation/) | Runs the OSWorld benchmark — 369 real desktop tasks — on cloud machines, no local KVM or Docker needed | ~15 setup + eval time |
+| [Coding agent fleet](coding-agent-fleet/) | Forks one prepared machine into a fleet of isolated workers, one ticket each — measured 2.9–3.2x over sequential | ~5 |
+| [Benchmark sweeps](benchmark-sweeps/) | Forks one machine into identical evaluation lanes so every model is measured against byte-identical environments — attribution proof included | ~5 |
+| [Data analysis agent](data-analysis-agent/) | Analyzes millions of rows inside the machine and returns only computed results to the model — the data never enters the context window | ~5 |
+| [RL training environments](rl-training-environments/) | Rolls out episodes across fork-identical machines and grades in an isolated machine no policy ever touched | ~5 |
+| [Vibe coding backend](vibe-coding-backend/) | Keeps a dev server warm across sessions with pause/resume — the second session's server is healthy in milliseconds, not minutes | ~5 |
+| [Workflow code steps](workflow-code-steps/) | Runs each step of a workflow in its own disposable machine, threading state through files — untrusted step code never shares a machine | ~5 |
+| [Warm environments](warm-environments/) | Boots machines ahead of demand and keeps them warm with pause/resume — warm wake measured at 119–190ms | ~5 |
+| [Portal automation](portal-automation/) | Automates multiple web portals in parallel, one browser per machine — confirmations collected without a local browser | ~5 |
+| [Signed-in sessions](signed-in-sessions/) | Signs in once, then fans work out to isolated machines that inherit the session — no second login, no credentials in workers | ~5 |
+| [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 
 Each guide directory contains the guide itself (README), complete
-implementations, tests, and a `results/` directory with the real output of
-verified runs. Every guide has a complete TypeScript implementation; Python
-and Go implementations are landing guide by guide — a language folder is
-present only when it is complete and verified.
+implementations in **TypeScript, Python, and Go**, test suites in every
+language, and a `results/` directory with the real output of verified runs
+(a missing `results/` folder means verification for that language is in
+flight — the implementation is complete but we do not publish numbers we
+have not measured).
 
 ## What every guide guarantees
 
@@ -37,7 +48,7 @@ present only when it is complete and verified.
   templates, demo applications, datasets, snapshots — is provisioned by the
   code itself through the API.
 - **Real outputs**: every number and transcript comes from an actual run
-  against the live platform, re-verified nightly by CI. Nothing is invented.
+  against the live platform. Nothing is invented.
 - **Production grade**: typed errors, teardown that never leaks resources,
   pinned dependencies, tests included. Example code gets copied into
   production; this is written like it.
@@ -45,11 +56,12 @@ present only when it is complete and verified.
 
 ## Verification
 
-`.github/workflows/verify.yml` runs every guide end-to-end in a clean
-container nightly. A guide whose code does not produce its documented outputs
-fails the build.
+`.github/workflows/verify.yml` exercises every guide in a clean container —
+unit tests with a coverage floor, plus the exact one-command run sequence
+from the guide's README. A guide whose code does not produce its documented
+outputs fails the build.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). External projects are credited in
-[CREDITS.md](CREDITS.md) and in each guide's own CREDITS file.
+MIT — see [LICENSE](LICENSE). External projects are credited in each
+guide's own CREDITS file.

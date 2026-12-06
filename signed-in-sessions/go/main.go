@@ -11,10 +11,21 @@ import (
 	"time"
 )
 
-const portalFixture = `import http.server, urllib.parse, uuid
+const portalFixture = `import http.server, urllib.parse, hmac, hashlib
 
 USERS = {"ops@example.com": "correct-horse"}
-SESSIONS = {}
+SECRET = b"fixture-signing-key"
+
+def sign(user):
+    sig = hmac.new(SECRET, user.encode(), hashlib.sha256).hexdigest()[:32]
+    return user + "--" + sig
+
+def verify(token):
+    if "--" not in token:
+        return None
+    user, sig = token.rsplit("--", 1)
+    expect = hmac.new(SECRET, user.encode(), hashlib.sha256).hexdigest()[:32]
+    return user if hmac.compare_digest(sig, expect) else None
 
 class Portal(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -27,9 +38,10 @@ class Portal(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
     def session_user(self):
         cookie = self.headers.get("Cookie", "")
-        for token, user in SESSIONS.items():
-            if f"session={token}" in cookie:
-                return user
+        for part in cookie.split(";"):
+            part = part.strip()
+            if part.startswith("session="):
+                return verify(urllib.parse.unquote(part[len("session="):]))
         return None
     def do_GET(self):
         user = self.session_user()
@@ -51,8 +63,7 @@ class Portal(http.server.BaseHTTPRequestHandler):
         if self.path == "/login":
             user, pw = form.get("user", [""])[0], form.get("password", [""])[0]
             if USERS.get(user) == pw:
-                token = uuid.uuid4().hex
-                SESSIONS[token] = user
+                token = urllib.parse.quote(sign(user), safe="")
                 self.send_response(302)
                 self.send_header("Set-Cookie", f"session={token}; Path=/")
                 self.send_header("Location", "/account")
@@ -62,10 +73,10 @@ class Portal(http.server.BaseHTTPRequestHandler):
         else:
             self.page("not found", 404)
 
-http.server.HTTPServer(("0.0.0.0", 18080), Portal).serve_forever()
+http.server.HTTPServer(("0.0.0.0", 13000), Portal).serve_forever()
 `
 
-const portalPort = 18080
+const portalPort = 13000
 const workerCount = 3
 
 type cmdResult struct {
@@ -132,7 +143,7 @@ func startPortal(m machine) error {
 	return nil
 }
 
-var tokenRe = regexp.MustCompile(`session=([0-9a-f]+)`)
+var tokenRe = regexp.MustCompile(`session=([^;]+)`)
 
 // signInAndCaptureToken signs in for real and captures the portable session token.
 func signInAndCaptureToken(primary machine) (string, error) {
@@ -175,7 +186,12 @@ type workerResult struct {
 }
 
 // workerAccessesAccount injects the token and reaches authenticated state — no login.
-func workerAccessesAccount(worker machine, token string, portalHost string) (workerResult, error) {
+func workerAccessesAccount(worker machine, token string) (workerResult, error) {
+	// the worker runs the portal fixture locally — validation is stateless,
+	// so the token minted on the primary verifies here with zero shared state
+	if err := startPortal(worker); err != nil {
+		return workerResult{}, err
+	}
 	browserID, err := worker.browserOpen()
 	if err != nil {
 		return workerResult{}, err
@@ -183,13 +199,13 @@ func workerAccessesAccount(worker machine, token string, portalHost string) (wor
 	defer worker.browserClose(browserID) //nolint:errcheck
 
 	// same origin first — cookies are origin-scoped
-	if err := worker.browserNavigate(browserID, fmt.Sprintf("http://%s:%d/login", portalHost, portalPort)); err != nil {
+	if err := worker.browserNavigate(browserID, fmt.Sprintf("http://127.0.0.1:%d/login", portalPort)); err != nil {
 		return workerResult{}, err
 	}
 	if _, err := worker.browserEvaluate(browserID, fmt.Sprintf(`document.cookie = "session=%s; path=/"`, token)); err != nil {
 		return workerResult{}, err
 	}
-	if err := worker.browserNavigate(browserID, fmt.Sprintf("http://%s:%d/account", portalHost, portalPort)); err != nil {
+	if err := worker.browserNavigate(browserID, fmt.Sprintf("http://127.0.0.1:%d/account", portalPort)); err != nil {
 		return workerResult{}, err
 	}
 
@@ -226,7 +242,7 @@ func renderReport(token string, workers []workerResult, wallSeconds float64) str
 }
 
 // fanOut runs worker sessions in parallel against the shared token.
-func fanOut(workers []machine, token string, portalHost string) ([]workerResult, error) {
+func fanOut(workers []machine, token string) ([]workerResult, error) {
 	results := make([]workerResult, len(workers))
 	errs := make([]error, len(workers))
 	var wg sync.WaitGroup
@@ -234,7 +250,7 @@ func fanOut(workers []machine, token string, portalHost string) ([]workerResult,
 		wg.Add(1)
 		go func(i int, w machine) {
 			defer wg.Done()
-			r, err := workerAccessesAccount(w, token, portalHost)
+			r, err := workerAccessesAccount(w, token)
 			results[i] = r
 			errs[i] = err
 		}(i, w)

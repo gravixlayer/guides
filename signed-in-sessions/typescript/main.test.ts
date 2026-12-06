@@ -2,8 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PORTAL, signInAndCaptureToken, workerAccessesAccount, renderReport, type MachineLike, type CmdResult } from "./main.ts";
 
-test("portal fixture is real token-based auth", () => {
-  assert.ok(PORTAL.includes("SESSIONS"));
+test("portal fixture is stateless signed-token auth — the portability primitive", () => {
+  // validation is HMAC, not a server-side session store — the token verifies
+  // anywhere the secret exists, no shared state, exactly like a JWT
+  assert.ok(PORTAL.includes("hmac.new"));
+  assert.ok(PORTAL.includes("compare_digest"));
+  assert.ok(!PORTAL.includes("SESSIONS"));
   assert.ok(PORTAL.includes("Set-Cookie"));
   assert.ok(PORTAL.includes("signed-in-as"));
   assert.ok(PORTAL.includes("correct-horse"));

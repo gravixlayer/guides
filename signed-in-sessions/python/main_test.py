@@ -5,7 +5,9 @@ from main import PORTAL, sign_in_and_capture_token, worker_accesses_account, ren
 
 
 def test_portal_is_real_token_auth():
-    assert "SESSIONS" in PORTAL
+    assert "hmac.new" in PORTAL
+    assert "compare_digest" in PORTAL
+    assert "SESSIONS" not in PORTAL
     assert "Set-Cookie" in PORTAL
     assert "correct-horse" in PORTAL
     assert "login required" in PORTAL  # unauthorized is genuinely denied

@@ -9,6 +9,7 @@ async function main(): Promise<number> {
   const gx = new GravixLayer();
   const client: ClientLike = {
     create: async () => (await gx.runtime.create({ template: "base-small" })) as never,
+    connect: async (runtimeId: string) => (await gx.runtime.connect(runtimeId)) as never,
   };
   console.log(`sequential baseline: ${a.tickets} tickets, one machine at a time…`);
   const seq = await runSequential(client, a.tickets);
