@@ -50,7 +50,11 @@ def run_step(step_name, state_in, create_machine):
 
 def run_branch(steps, machine):
     """Run a branch's steps inside one machine — state is already on its
-    disk, inherited byte-identical from the fork point."""
+    disk, inherited byte-identical from the fork point. The sha256 is taken
+    FIRST, before any step mutates the state — it attests the inheritance,
+    not the branch's own outputs."""
+    hash_out = machine.run_command("sha256sum", args=["/workspace/state/out.json"], timeout=10)
+    inherited_hash = hash_out.stdout.split()[0]
     results = []
     for step_name in steps:
         code = STEPS[step_name]
@@ -61,8 +65,7 @@ def run_branch(steps, machine):
             raise RuntimeError(f"branch step {step_name} failed: {run.stderr[-300:]}")
         out = machine.run_command("cat", args=["/workspace/state/out.json"], timeout=15)
         results.append({"step": step_name, "log": run.stdout.strip(), "state_out": json.loads(out.stdout)})
-    hash_out = machine.run_command("sha256sum", args=["/workspace/state/in.json"], timeout=10)
-    return results, hash_out.stdout.split()[0]
+    return results, inherited_hash
 
 
 def run_pipeline(create_machine, fork_machine=None):
