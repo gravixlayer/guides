@@ -1,10 +1,28 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+func mustBreakdown(totals map[string]float64) string {
+	keys := []string{}
+	for k := range totals {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := []string{}
+	for _, k := range keys {
+		parts = append(parts, fmt.Sprintf("%q:%v", k, totals[k]))
+	}
+	return "{" + strings.Join(parts, ",") + "}"
+}
 
 type fakeMachine struct {
 	rows int
@@ -32,8 +50,42 @@ func (f *fakeMachine) runCmd(command string, args []string, timeout int) (cmdRes
 	case strings.Contains(joined, "probe.py"):
 		lines := len(strings.Split(f.csv, "\n")) - 2
 		return cmdResult{success: true, stdout: fmt.Sprintf(`{"columns":["region","month","units","revenue"],"rows":%d}`+"\n", lines)}, nil
+	case strings.Contains(joined, "dim_analyze.py"):
+		dim := f.tree["/workspace/data/dimension.txt"]
+		cols := strings.Split(dim, "+")
+		header := strings.Split(strings.Split(f.csv, "\n")[0], ",")
+		idx := map[string]int{}
+		for i, h := range header {
+			idx[h] = i
+		}
+		revIdx := idx["revenue"]
+		totals := map[string]float64{}
+		count := 0
+		for _, line := range strings.Split(f.csv, "\n")[1:] {
+			if line == "" {
+				continue
+			}
+			parts := strings.Split(line, ",")
+			key := []string{}
+			for _, c := range cols {
+				key = append(key, parts[idx[c]])
+			}
+			v, _ := strconv.ParseFloat(parts[revIdx], 64)
+			totals[strings.Join(key, "/")] += v
+			count++
+		}
+		body, _ := json.Marshal(map[string]any{"dimension": dim, "rows": count, "groups": len(totals)})
+		f.tree["/workspace/data/dim_report.json"] = fmt.Sprintf(`{"dimension":%q,"rows":%d,"breakdown":%s}`, dim, count, mustBreakdown(totals))
+		return cmdResult{success: true, stdout: string(body) + "\n"}, nil
+	case strings.Contains(joined, "dim_report.json"):
+		return cmdResult{success: true, stdout: f.tree["/workspace/data/dim_report.json"]}, nil
 	case strings.Contains(joined, "analyze.py"):
 		return cmdResult{success: true, stdout: fmt.Sprintf(`{"total_revenue":%v,"share_of_top_region":1.0}`, 500.0*float64(f.rows)) + "\n"}, nil
+	case strings.Contains(joined, "sha256sum"):
+		sum := sha256.Sum256([]byte(f.tree["/data/events.csv"] + f.csv))
+		// the csv content is what generation wrote — hash the same bytes every lane hashes
+		sum = sha256.Sum256([]byte(f.csv))
+		return cmdResult{success: true, stdout: hex.EncodeToString(sum[:]) + "\n"}, nil
 	case strings.Contains(joined, "report.json"):
 		return cmdResult{success: true, stdout: fmt.Sprintf(`{"revenue_by_region":{"north":%v},"total_revenue":%v}`, 500.0*float64(f.rows), 500.0*float64(f.rows))}, nil
 	}
@@ -92,5 +144,50 @@ func TestRenderLedger(t *testing.T) {
 	}
 	if !strings.Contains(out, "200,000") {
 		t.Fatalf("missing comma formatting:\n%s", out)
+	}
+}
+
+// fakeForkLane copies the parent's csv — a byte-identical dataset copy,
+// exactly what fork guarantees on the platform.
+func fakeForkLane(parent *fakeMachine) *fakeMachine {
+	child := newFake(parent.rows)
+	child.csv = parent.csv
+	return child
+}
+
+func TestLaneAnalysisHashAttribution(t *testing.T) {
+	parent := newFake(500)
+	lanes := []string{"region", "month", "region+month"}
+	hashes := map[string]bool{}
+	for _, dim := range lanes {
+		report := laneAnalysis(fakeForkLane(parent), dim)
+		if report.err != nil {
+			t.Fatalf("lane %s: %v", dim, report.err)
+		}
+		if report.Dimension != dim {
+			t.Fatalf("lane dimension wrong: %v", report.Dimension)
+		}
+		if report.Rows != 500 {
+			t.Fatalf("lane must see all rows: got %d", report.Rows)
+		}
+		hashes[report.DatasetSha256] = true
+	}
+	if len(hashes) != 1 {
+		t.Fatalf("inheritance proof must be a single hash across lanes, got %v", hashes)
+	}
+}
+
+func TestLaneAnalysisMonthDimensionIsFaithful(t *testing.T) {
+	parent := newFake(3)
+	parent.csv = "region,month,units,revenue\nnorth,3,10,100.0\nsouth,3,10,200.0\nnorth,7,10,50.0\n"
+	report := laneAnalysis(fakeForkLane(parent), "month")
+	if report.err != nil {
+		t.Fatal(report.err)
+	}
+	if len(report.Breakdown) != 2 {
+		t.Fatalf("month breakdown must have 2 groups: %v", report.Breakdown)
+	}
+	if report.Breakdown["3"] != 300.0 {
+		t.Fatalf("month 3 must total 300: %v", report.Breakdown)
 	}
 }

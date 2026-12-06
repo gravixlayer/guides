@@ -22,9 +22,12 @@ func main() {
 	createMachine := func() (machine, error) {
 		return createRuntime(gx, "base-small")
 	}
+	forkMachine := func(base machine, count int) ([]machine, error) {
+		return forkRuntimes(gx, base.id(), count)
+	}
 
-	fmt.Println("running the pipeline — every step isolated in its own machine…")
-	results, err := runPipeline(createMachine)
+	fmt.Println("running the pipeline — linear head, then forked parallel branches…")
+	results, err := runPipeline(createMachine, forkMachine)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)

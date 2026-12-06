@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 
 	gravixlayer "github.com/gravixlayer/gravixlayer-go"
 )
@@ -46,4 +47,28 @@ func createRuntime(gx *gravixlayer.Client, template string) (machine, error) {
 		return nil, err
 	}
 	return &sdkMachine{client: gx, rtID: rt.RuntimeID}, nil
+}
+
+// forkRuntimes forks a runtime count times and returns connected child machines.
+// The verified contract: children carry either a runtime or a failure —
+// partial attribution is no attribution, so any child failure is fatal.
+func forkRuntimes(gx *gravixlayer.Client, parentID string, count int) ([]machine, error) {
+	resp, err := gx.Runtime.Fork(context.Background(), parentID, gravixlayer.ForkRuntimeOptions{Count: count})
+	if err != nil {
+		return nil, err
+	}
+	children := make([]machine, 0, count)
+	for _, child := range resp.Children {
+		if child.Error != nil {
+			return nil, fmt.Errorf("fork child failed: %s", child.Error.Error)
+		}
+		if child.Runtime == nil || child.Runtime.RuntimeID == "" {
+			return nil, fmt.Errorf("fork child missing runtime id")
+		}
+		children = append(children, &sdkMachine{client: gx, rtID: child.Runtime.RuntimeID})
+	}
+	if len(children) != count {
+		return nil, fmt.Errorf("fork returned %d/%d children", len(children), count)
+	}
+	return children, nil
 }

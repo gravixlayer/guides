@@ -1,6 +1,6 @@
 # Data-analysis agent beyond the context window
 
-The dataset never enters the model's context. Generation, reduction, and aggregation all run inside the machine; only small computed results come back. A context-bytes ledger enforces the contract.
+The dataset never enters the model's context. Generation, reduction, and aggregation all run inside machines; only small computed results come back. The dataset is generated **once** and then **forked** into parallel analysis lanes — each lane computes a different dimensional breakdown against a byte-identical copy, proven by sha256 attestation. A context-bytes ledger enforces the contract.
 
 ## Run it — three languages, one key
 
@@ -19,10 +19,12 @@ The dataset never enters the model's context. Generation, reduction, and aggrega
 
 ## What the run proves
 
-- 2,000,000 rows (~94MB) generated and analyzed in-machine
-- only computed aggregates reach the model — the ledger proves it
-- total revenue, regional shares, and peak month computed exactly
+- 2,000,000 rows (~94MB) generated once inside one machine — never transferred
+- **forked analysis lanes**: region / month / region+month breakdowns computed in parallel on byte-identical dataset copies — containers cannot clone filesystem state like this
+- dataset sha256 attested IDENTICAL across all lanes — attribution by construction
+- only computed aggregates reach the model — the ledger proves the compression ratio
+- honest math verified identical across all three languages
 
 ## Verified results
 
-Live-verified against the real API in all three languages — see `results/<language>/run-transcript.txt` for the captured evidence.
+Live-verified against the real API — see `results/<language>/run-transcript.txt` for the captured evidence.

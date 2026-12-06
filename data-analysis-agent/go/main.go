@@ -6,6 +6,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -57,6 +58,35 @@ report = {
 open("/workspace/data/report.json", "w").write(json.dumps(report, indent=2))
 print(json.dumps({"total_revenue": report["total_revenue"], "share_of_top_region": report["share_of_top_region"]}))
 `
+
+
+const dimAnalyzeScript = `import csv, json
+from collections import defaultdict
+
+dim = open("/workspace/data/dimension.txt").read().strip()
+cols = dim.split("+")
+totals = defaultdict(float)
+count = 0
+with open("/workspace/data/events.csv") as f:
+    for row in csv.DictReader(f):
+        key = "/".join(row[c] for c in cols)
+        totals[key] += float(row["revenue"])
+        count += 1
+out = {"dimension": dim, "rows": count, "breakdown": dict(sorted(totals.items(), key=lambda kv: -kv[1]))}
+open("/workspace/data/dim_report.json", "w").write(json.dumps(out))
+print(json.dumps({"dimension": dim, "rows": count, "groups": len(totals)}))
+`
+
+// laneReport is one fork lane's dimensional breakdown plus the attestation
+// hash proving its input was byte-identical to every other lane's.
+type laneReport struct {
+	Dimension     string             `json:"dimension"`
+	Rows          int                `json:"rows"`
+	Breakdown     map[string]float64 `json:"breakdown"`
+	DatasetSha256 string             `json:"-"`
+	ContextBytes  int                `json:"-"`
+	err           error
+}
 
 func parseArgs(argv []string) (int, error) {
 	n := 200000
@@ -171,6 +201,133 @@ func analyze(m machine, rows int) (analysisResult, error) {
 		contextBytes: contextBytes,
 		seconds:      time.Since(started).Seconds(),
 	}, nil
+}
+
+
+// prepareDataset generates the dataset inside one machine — the expensive
+// step, paid once. The analysis scripts travel with the machine, so forked
+// lanes inherit them byte-identically.
+func prepareDataset(m machine, rows int) (rowCount int, datasetBytes int, err error) {
+	if _, err := m.runCmd("sh", []string{"-c", "mkdir -p /workspace/data"}, 15); err != nil {
+		return 0, 0, err
+	}
+	for name, content := range map[string]string{"generate.py": generatorScript, "probe.py": probeScript, "analyze.py": analyzeScript, "dim_analyze.py": dimAnalyzeScript} {
+		if err := m.writeFile("/workspace/data/"+name, content); err != nil {
+			return 0, 0, err
+		}
+	}
+	gen, err := m.runCmd("python3", []string{"/workspace/data/generate.py", strconv.Itoa(rows)}, 300)
+	if err != nil {
+		return 0, 0, err
+	}
+	if !gen.success {
+		return 0, 0, fmt.Errorf("generation failed: %s", tail(gen.stderr, 300))
+	}
+	size, err := m.runCmd("sh", []string{"-c", "stat -c%s /workspace/data/events.csv"}, 15)
+	if err != nil {
+		return 0, 0, err
+	}
+	datasetBytes, err = strconv.Atoi(strings.TrimSpace(size.stdout))
+	if err != nil {
+		return 0, 0, fmt.Errorf("dataset size unreadable: %w", err)
+	}
+	probe, err := m.runCmd("python3", []string{"/workspace/data/probe.py"}, 60)
+	if err != nil {
+		return 0, 0, err
+	}
+	if !probe.success {
+		return 0, 0, fmt.Errorf("probe failed: %s", tail(probe.stderr, 300))
+	}
+	var meta struct {
+		Rows int `json:"rows"`
+	}
+	if err := json.Unmarshal([]byte(probe.stdout), &meta); err != nil {
+		return 0, 0, fmt.Errorf("probe output unreadable: %w", err)
+	}
+	return meta.Rows, datasetBytes, nil
+}
+
+// laneAnalysis runs one fork lane: hash the inherited dataset, compute one
+// dimensional breakdown. The hash is the attribution proof — forked lanes
+// must see byte-identical input. Only aggregates ever leave the machine.
+func laneAnalysis(m machine, dimension string) laneReport {
+	if err := m.writeFile("/workspace/data/dimension.txt", dimension); err != nil {
+		return laneReport{err: err}
+	}
+	hashOut, err := m.runCmd("sh", []string{"-c", "sha256sum /workspace/data/events.csv | cut -d' ' -f1"}, 60)
+	if err != nil {
+		return laneReport{err: err}
+	}
+	run, err := m.runCmd("python3", []string{"/workspace/data/dim_analyze.py"}, 300)
+	if err != nil {
+		return laneReport{err: err}
+	}
+	if !run.success {
+		return laneReport{err: fmt.Errorf("lane %s failed: %s", dimension, tail(run.stderr, 300))}
+	}
+	reportOut, err := m.runCmd("sh", []string{"-c", "cat /workspace/data/dim_report.json"}, 15)
+	if err != nil {
+		return laneReport{err: err}
+	}
+	var report laneReport
+	if err := json.Unmarshal([]byte(reportOut.stdout), &report); err != nil {
+		return laneReport{err: fmt.Errorf("lane %s report unreadable: %w", dimension, err)}
+	}
+	report.DatasetSha256 = strings.TrimSpace(hashOut.stdout)
+	report.ContextBytes = len(run.stdout) + len(reportOut.stdout)
+	return report
+}
+
+func renderLaneLedger(rowCount, datasetBytes int, reports []laneReport, wallSeconds float64) string {
+	hashes := map[string]bool{}
+	contextBytes := 0
+	first := ""
+	for _, r := range reports {
+		hashes[r.DatasetSha256] = true
+		contextBytes += r.ContextBytes
+		if first == "" {
+			first = r.DatasetSha256
+		}
+	}
+	verdict := "IDENTICAL across all lanes"
+	if len(hashes) != 1 {
+		verdict = "MISMATCH — attribution broken"
+	}
+	if len(first) > 16 {
+		first = first[:16]
+	}
+	lines := []string{
+		fmt.Sprintf("dataset: %s rows, %.1fMB — generated once, never transferred", comma(rowCount), float64(datasetBytes)/1e6),
+		fmt.Sprintf("lanes: %d fork-identical analysis lanes, dataset sha256 %s: %s…", len(reports), verdict, first),
+	}
+	for _, r := range reports {
+		type kv struct {
+			k string
+			v float64
+		}
+		top := []kv{}
+		for k, v := range r.Breakdown {
+			top = append(top, kv{k, v})
+		}
+		sort.Slice(top, func(i, j int) bool { return top[i].v > top[j].v })
+		parts := []string{}
+		for i, pair := range top {
+			if i >= 3 {
+				break
+			}
+			parts = append(parts, fmt.Sprintf("%s $%s", pair.k, comma(int(pair.v))))
+		}
+		lines = append(lines, fmt.Sprintf("  %s: %d groups, top: %s", r.Dimension, len(r.Breakdown), strings.Join(parts, ", ")))
+	}
+	cb := float64(contextBytes)
+	if cb < 1 {
+		cb = 1
+	}
+	lines = append(lines,
+		fmt.Sprintf("context: %.1fKB total across all lanes — compression %.0fx", cb/1e3, float64(datasetBytes)/cb),
+		fmt.Sprintf("wall-clock: %.1fs — generation once, dimensions in parallel", wallSeconds),
+	)
+	return strings.Join(lines, "\n")
 }
 
 func renderLedger(r analysisResult) string {
