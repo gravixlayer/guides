@@ -162,6 +162,20 @@ func signInAndCaptureToken(primary machine) (string, error) {
 	if err := primary.browserFill(browserID, css("#password"), "correct-horse"); err != nil {
 		return "", err
 	}
+	// fills are async in the page — verify they landed before submitting,
+	// or the click races them and the portal sees an empty form
+	landed := false
+	for attempt := 0; attempt < 10; attempt++ {
+		v, verr := primary.browserEvaluate(browserID, "document.querySelector('#password').value")
+		if verr == nil && extractText(v) == "correct-horse" {
+			landed = true
+			break
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+	if !landed {
+		return "", fmt.Errorf("form fill never landed in the page")
+	}
 	if err := primary.browserClick(browserID, css("#signin")); err != nil {
 		return "", err
 	}

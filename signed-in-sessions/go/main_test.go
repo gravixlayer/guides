@@ -78,7 +78,7 @@ func TestSignInThrowsWithoutToken(t *testing.T) {
 
 func TestWorkerInjectsAndNeverLogsIn(t *testing.T) {
 	log := []string{}
-	result, err := workerAccessesAccount(&fakeMachine{log: &log, user: "ops@example.com"}, "tok123", "127.0.0.1")
+	result, err := workerAccessesAccount(&fakeMachine{log: &log, user: "ops@example.com"}, "tok123")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -58,6 +58,25 @@ print(json.dumps({"total_revenue": report["total_revenue"], "share_of_top_region
 '''
 
 
+DIM_ANALYZE = '''
+import csv, json
+from collections import defaultdict
+
+dim = open("/workspace/data/dimension.txt").read().strip()
+cols = dim.split("+")
+totals = defaultdict(float)
+count = 0
+with open("/workspace/data/events.csv") as f:
+    for row in csv.DictReader(f):
+        key = "/".join(row[c] for c in cols)
+        totals[key] += float(row["revenue"])
+        count += 1
+out = {"dimension": dim, "rows": count, "breakdown": dict(sorted(totals.items(), key=lambda kv: -kv[1]))}
+open("/workspace/data/dim_report.json", "w").write(json.dumps(out))
+print(json.dumps({"dimension": dim, "rows": count, "groups": len(totals)}))
+'''
+
+
 def parse_args(argv):
     n = 200_000
     if "--rows" in argv:
@@ -118,6 +137,41 @@ def render_ledger(r):
     ])
 
 
+def prepare_dataset(sandbox, rows):
+    """Generate the dataset inside one machine — the expensive step, paid once.
+    Returns (metadata, dataset_bytes). The analysis scripts travel with the
+    machine, so forked lanes inherit them byte-identically."""
+    sandbox.run_command("sh", args=["-c", "mkdir -p /workspace/data"], timeout=15)
+    sandbox.file.write("/workspace/data/generate.py", GENERATOR)
+    sandbox.file.write("/workspace/data/probe.py", PROBE)
+    sandbox.file.write("/workspace/data/analyze.py", ANALYZE)
+    sandbox.file.write("/workspace/data/dim_analyze.py", DIM_ANALYZE)
+    gen = sandbox.run_command("python3", args=["/workspace/data/generate.py", str(rows)], timeout=300)
+    if not gen.success:
+        raise RuntimeError(f"generation failed: {gen.stderr[-300:]}")
+    size = sandbox.run_command("sh", args=["-c", "stat -c%s /workspace/data/events.csv"], timeout=15)
+    probe = sandbox.run_command("python3", args=["/workspace/data/probe.py"], timeout=60)
+    if not probe.success:
+        raise RuntimeError(f"probe failed: {probe.stderr[-300:]}")
+    return json.loads(probe.stdout), int(size.stdout.strip())
+
+
+def lane_analysis(sandbox, dimension):
+    """One fork lane: hash the inherited dataset, compute one dimensional
+    breakdown. The hash is the attribution proof — forked lanes must see
+    byte-identical input. Only aggregates ever leave the machine."""
+    sandbox.file.write("/workspace/data/dimension.txt", dimension)
+    hash_out = sandbox.run_command("sh", args=["-c", "sha256sum /workspace/data/events.csv | cut -d' ' -f1"], timeout=60)
+    run = sandbox.run_command("python3", args=["/workspace/data/dim_analyze.py"], timeout=300)
+    if not run.success:
+        raise RuntimeError(f"lane {dimension} failed: {run.stderr[-300:]}")
+    report_out = sandbox.run_command("sh", args=["-c", "cat /workspace/data/dim_report.json"], timeout=15)
+    report = json.loads(report_out.stdout)
+    report["dataset_sha256"] = hash_out.stdout.strip()
+    report["context_bytes"] = len(run.stdout) + len(report_out.stdout)
+    return report
+
+
 def main():
     import os
     if not os.environ.get("GRAVIXLAYER_API_KEY"):
@@ -126,18 +180,45 @@ def main():
 
     args = parse_args(sys.argv[1:])
     gx = gravixlayer.GravixLayer()
-    sandbox = gx.runtime.create(template="base-small")
+    started = time.time()
+    base = gx.runtime.create(template="base-small")
+    lanes = [base]
     try:
-        print(f"generating {args['rows']:,} rows inside the machine…")
-        r = analyze(sandbox, args["rows"])
-        print("\n" + render_ledger(r))
-        print("\nreport excerpt:", json.dumps(r["report"])[:240])
-        return 0
+        print(f"generating {args['rows']:,} rows inside one machine — once…")
+        meta, dataset_bytes = prepare_dataset(base, args["rows"])
+        print("forking analysis lanes — byte-identical dataset copies…")
+        dimensions = ["region", "month", "region+month"]
+        if len(dimensions) > 1:
+            resp = gx.runtime.fork(base.runtime_id, count=len(dimensions) - 1)
+            for child in resp.children:
+                if getattr(child, "_client", None) is None:
+                    child._client = client_bind(gx)
+                lanes.append(child)
+        with ThreadPoolExecutor(max_workers=len(lanes)) as pool:
+            reports = list(pool.map(lambda ld: lane_analysis(ld[0], ld[1]), zip(lanes, dimensions)))
+
+        hashes = {r["dataset_sha256"] for r in reports}
+        context_bytes = sum(r["context_bytes"] for r in reports)
+        print()
+        print(f"dataset: {meta['rows']:,} rows, {dataset_bytes / 1e6:.1f}MB — generated once, never transferred")
+        print(f"lanes: {len(reports)} fork-identical analysis lanes, dataset sha256 {'IDENTICAL across all lanes' if len(hashes) == 1 else 'MISMATCH — attribution broken'}: {reports[0]['dataset_sha256'][:16]}…")
+        for r in reports:
+            top = list(r["breakdown"].items())[:3]
+            print(f"  {r['dimension']}: {len(r['breakdown'])} groups, top: " + ", ".join(f"{k} ${v:,.0f}" for k, v in top))
+        print(f"context: {context_bytes / 1e3:.1f}KB total across all lanes — compression {dataset_bytes / max(context_bytes, 1):.0f}x")
+        print(f"wall-clock: {time.time() - started:.1f}s — generation once, dimensions in parallel")
+        return 0 if len(hashes) == 1 and len(reports) == len(dimensions) else 1
     finally:
-        try:
-            sandbox.kill()
-        except Exception:
-            pass
+        for lane in lanes:
+            try:
+                lane.kill()
+            except Exception:
+                pass
+
+
+def client_bind(gx):
+    """The verified fork contract: children need their client binding."""
+    return gx.runtime.client
 
 
 if __name__ == "__main__":

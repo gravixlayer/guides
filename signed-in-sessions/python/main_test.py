@@ -30,12 +30,16 @@ class FakeBrowser:
         self.log.append(f"nav:{url}")
 
     def fill(self, bid, target, text=""):
+        if target.get("value") == "#password":
+            self.filled_pw = text
         self.log.append(f"fill:{target['value']}")
 
     def click(self, bid, target):
         self.log.append(f"click:{target['value']}")
 
     def evaluate(self, bid, expr):
+        if "querySelector('#password')" in expr or 'querySelector(\'#password\')' in expr:
+            return {"value": getattr(self, "filled_pw", "")}
         if expr == "document.cookie":
             return {"value": f"session={self.token}"}
         if expr.startswith("document.cookie ="):
@@ -71,7 +75,9 @@ def test_sign_in_captures_token_via_real_form():
 def test_sign_in_throws_without_token():
     log = []
     m = FakeMachine(log)
-    m.browser.evaluate = lambda bid, expr: {"value": ""}
+    m.filled_pw = "correct-horse"  # fill lands; only the cookie never materializes
+    orig = m.browser.evaluate
+    m.browser.evaluate = lambda bid, expr: {"value": "correct-horse"} if "password" in expr else {"value": ""}
     with pytest.raises(RuntimeError, match="no session token"):
         sign_in_and_capture_token(m)
 

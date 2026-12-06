@@ -59,7 +59,7 @@ func (s *sdkMachine) browserEvaluate(browserID, expression string) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	return res, nil
+	return res.Value, nil
 }
 
 func (s *sdkMachine) browserFill(browserID string, target elementTarget, text string) error {

@@ -115,6 +115,14 @@ export async function signInAndCaptureToken(primary: MachineLike): Promise<strin
     await primary.browser.navigate(browserId, `http://127.0.0.1:${PORTAL_PORT}/login`);
     await primary.browser.fill(browserId, { by: "css", value: "#user" }, { text: "ops@example.com" });
     await primary.browser.fill(browserId, { by: "css", value: "#password" }, { text: "correct-horse" });
+    // fills are async in the page — verify they landed before submitting,
+    // or the click races them and the portal sees an empty form
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const v = await primary.browser.evaluate(browserId, "document.querySelector('#password').value");
+      if (String(v?.value ?? v ?? "") === "correct-horse") break;
+      if (attempt === 9) throw new Error("form fill never landed in the page");
+      await new Promise((r) => setTimeout(r, 300));
+    }
     await primary.browser.click(browserId, { by: "css", value: "#signin" });
 
     // readiness probing: poll for the authenticated page, then read the cookie

@@ -101,6 +101,16 @@ def sign_in_and_capture_token(primary):
         primary.browser.navigate(browser_id, f"http://127.0.0.1:{PORTAL_PORT}/login")
         primary.browser.fill(browser_id, {"by": "css", "value": "#user"}, text="ops@example.com")
         primary.browser.fill(browser_id, {"by": "css", "value": "#password"}, text="correct-horse")
+        # fills are async in the page — verify they landed before submitting,
+        # or the click races them and the portal sees an empty form
+        for attempt in range(10):
+            v = primary.browser.evaluate(browser_id, "document.querySelector('#password').value")
+            vv = str(v.get("value", v) if isinstance(v, dict) else v)
+            if vv == "correct-horse":
+                break
+            if attempt == 9:
+                raise RuntimeError("form fill never landed in the page")
+            time.sleep(0.3)
         primary.browser.click(browser_id, {"by": "css", "value": "#signin"})
 
         # readiness probing: poll for the session cookie

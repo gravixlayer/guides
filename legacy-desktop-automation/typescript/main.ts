@@ -51,8 +51,18 @@ export async function discoverTerminal(machine: MachineLike): Promise<string> {
 
 /** The core proof: type into a real desktop application and read the bytes back. */
 export async function proveInputInjection(display: DisplayService, machine: MachineLike): Promise<{ typed: string; echoed: string; matches: boolean }> {
-  // enable the desktop display — the computer-use surface
-  await display.enable(machine.runtimeId, {});
+  // the desktop agent boots asynchronously after the runtime starts —
+  // synchronize on it: probe enable until the machine is in a state that allows it
+  const deadline = Date.now() + 90_000;
+  for (;;) {
+    try {
+      await display.enable(machine.runtimeId, {});
+      break;
+    } catch (e) {
+      if (Date.now() > deadline) throw e;
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
   const status = await display.status(machine.runtimeId);
   const statusText = JSON.stringify(status);
   if (!/enabled|running|active|true/i.test(statusText)) throw new Error(`desktop never enabled: ${statusText.slice(0, 200)}`);

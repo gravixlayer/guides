@@ -75,6 +75,80 @@ open("/workspace/data/report.json", "w").write(json.dumps(report, indent=2))
 print(json.dumps({"total_revenue": report["total_revenue"], "share_of_top_region": report["share_of_top_region"]}))
 `;
 
+
+export const DIM_ANALYZE = `import csv, json
+from collections import defaultdict
+
+dim = open("/workspace/data/dimension.txt").read().strip()
+cols = dim.split("+")
+totals = defaultdict(float)
+count = 0
+with open("/workspace/data/events.csv") as f:
+    for row in csv.DictReader(f):
+        key = "/".join(row[c] for c in cols)
+        totals[key] += float(row["revenue"])
+        count += 1
+out = {"dimension": dim, "rows": count, "breakdown": dict(sorted(totals.items(), key=lambda kv: -kv[1]))}
+open("/workspace/data/dim_report.json", "w").write(json.dumps(out))
+print(json.dumps({"dimension": dim, "rows": count, "groups": len(totals)}))
+`;
+
+export interface LaneReport {
+  dimension: string;
+  rows: number;
+  breakdown: Record<string, number>;
+  datasetSha256: string;
+  contextBytes: number;
+}
+
+/** Generate the dataset inside one machine — the expensive step, paid once.
+ *  The analysis scripts travel with the machine, so forked lanes inherit
+ *  them byte-identically. */
+export async function prepareDataset(sandbox: RuntimeLike, rows: number): Promise<{ meta: { rows: number; columns: string[] }; datasetBytes: number }> {
+  await sandbox.runCmd("sh", { args: ["-c", "mkdir -p /workspace/data"], timeout: 15 });
+  await sandbox.file.write("/workspace/data/generate.py", GENERATOR);
+  await sandbox.file.write("/workspace/data/probe.py", PROBE);
+  await sandbox.file.write("/workspace/data/analyze.py", ANALYZE);
+  await sandbox.file.write("/workspace/data/dim_analyze.py", DIM_ANALYZE);
+  const gen = await sandbox.runCmd("python3", { args: ["/workspace/data/generate.py", String(rows)], timeout: 300 });
+  if (!gen.success) throw new Error(`generation failed: ${gen.stderr.slice(-300)}`);
+  const size = await sandbox.runCmd("sh", { args: ["-c", "stat -c%s /workspace/data/events.csv"], timeout: 15 });
+  const probe = await sandbox.runCmd("python3", { args: ["/workspace/data/probe.py"], timeout: 60 });
+  if (!probe.success) throw new Error(`probe failed: ${probe.stderr.slice(-300)}`);
+  return { meta: JSON.parse(probe.stdout), datasetBytes: Number.parseInt(size.stdout.trim(), 10) };
+}
+
+/** One fork lane: hash the inherited dataset, compute one dimensional
+ *  breakdown. The hash is the attribution proof — forked lanes must see
+ *  byte-identical input. Only aggregates ever leave the machine. */
+export async function laneAnalysis(sandbox: RuntimeLike, dimension: string): Promise<LaneReport> {
+  await sandbox.file.write("/workspace/data/dimension.txt", dimension);
+  const hashOut = await sandbox.runCmd("sh", { args: ["-c", "sha256sum /workspace/data/events.csv | cut -d' ' -f1"], timeout: 60 });
+  const run = await sandbox.runCmd("python3", { args: ["/workspace/data/dim_analyze.py"], timeout: 300 });
+  if (!run.success) throw new Error(`lane ${dimension} failed: ${run.stderr.slice(-300)}`);
+  const reportOut = await sandbox.runCmd("sh", { args: ["-c", "cat /workspace/data/dim_report.json"], timeout: 15 });
+  const report = JSON.parse(reportOut.stdout);
+  report.datasetSha256 = hashOut.stdout.trim();
+  report.contextBytes = run.stdout.length + reportOut.stdout.length;
+  return report as LaneReport;
+}
+
+export function renderLaneLedger(meta: { rows: number }, datasetBytes: number, reports: LaneReport[], wallSeconds: number): string {
+  const hashes = new Set(reports.map((r) => r.datasetSha256));
+  const contextBytes = reports.reduce((a, r) => a + r.contextBytes, 0);
+  const lines = [
+    `dataset: ${meta.rows.toLocaleString()} rows, ${(datasetBytes / 1e6).toFixed(1)}MB — generated once, never transferred`,
+    `lanes: ${reports.length} fork-identical analysis lanes, dataset sha256 ${hashes.size === 1 ? "IDENTICAL across all lanes" : "MISMATCH — attribution broken"}: ${reports[0].datasetSha256.slice(0, 16)}…`,
+    ...reports.map((r) => {
+      const top = Object.entries(r.breakdown).slice(0, 3).map(([k, v]) => `${k} $${v.toLocaleString(undefined, { maximumFractionDigits: 0 })}`).join(", ");
+      return `  ${r.dimension}: ${Object.keys(r.breakdown).length} groups, top: ${top}`;
+    }),
+    `context: ${(contextBytes / 1e3).toFixed(1)}KB total across all lanes — compression ${(datasetBytes / Math.max(contextBytes, 1)).toFixed(0)}x`,
+    `wall-clock: ${wallSeconds.toFixed(1)}s — generation once, dimensions in parallel`,
+  ];
+  return lines.join("\n");
+}
+
 export interface CmdResult { success: boolean; stdout: string; stderr: string; exitCode: number }
 export interface RuntimeLike {
   runtimeId: string;
