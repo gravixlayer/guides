@@ -88,6 +88,9 @@ jobs:
           cd ${{ matrix.guide }}/${{ matrix.lang }}
           npm install
           npm test
+          cov=$(npm run test:coverage 2>/dev/null | grep "all files" | head -1 | awk -F'|' '{gsub(/[^0-9.]/,"",$2); print $2}')
+          echo "line coverage: ${cov}%"
+          awk -v c="$cov" 'BEGIN { if (c+0 < 85) { print "coverage floor violated: " c "% < 85% (Rule 13)"; exit 1 } }' 
       - name: Unit tests — python
         if: matrix.lang == 'python'
         run: |
@@ -106,7 +109,7 @@ jobs:
           GRAVIXLAYER_API_KEY: ${{ secrets.GRAVIXLAYER_API_KEY }}
         run: |
           cd ${{ matrix.guide }}/${{ matrix.lang }}
-          npx tsx main.ts ${{ matrix.args }} 2>&1 | tee run.log
+          npm start -- ${{ matrix.args }} 2>&1 | tee run.log
       - name: Run guide end-to-end — python (one-key contract)
         if: matrix.lang == 'python'
         env:
