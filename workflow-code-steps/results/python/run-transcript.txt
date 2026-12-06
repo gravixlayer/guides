@@ -1,7 +1,16 @@
-pipeline: 4 steps, each in its own isolated machine
+### workflow-code-steps relive — 07:17:50
+ok  	workflow-code-steps	(cached)
+running the pipeline — linear head, then forked parallel branches…
+
+pipeline: linear head + forked parallel branches, each step in isolated machines
   ingest: ingested 4 orders
   enrich: enriched 4 orders
-  validate: validated: 3 pass, 1 rejected
-  publish: published 3 orders totaling 260.0
-final state: 3 orders published totaling $260, rejected: ORD-3
-exit: 0 — state threaded correctly through isolated steps
+  validate [branch validate/publish]: validated: 3 pass, 1 rejected
+  publish [branch validate/publish]: published 3 orders totaling 260.0
+  audit [branch audit]: audited: top sku widget at 74% of revenue
+inherited state sha256 IDENTICAL across branches: 43c3ca6ba6987b9e…
+final state: 3 orders published totaling $260.0, rejected: ORD-3
+audit branch: top sku widget at 74% of revenue — computed in parallel from the same forked state
+wall-clock: 2.1s
+python-exit: 0
+### workflow-code-steps RELIVE-DONE 07:17:52

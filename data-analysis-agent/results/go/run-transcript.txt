@@ -1,4 +1,14 @@
-events generated in-machine: 2,000,000 rows (~94MB CSV — far beyond any context window)
-model-visible bytes: computed results only (context-bytes ledger enforced)
-report excerpt: {"peak_month":"6","revenue_by_region":{"east":66175100.02,"north":119839559.99,"south":26436885.46,"west":52973428.52},"share_of_top_region":0.4515,"total_revenue":265424973.99}
-exit: 0 — generation, reduction, and context-ledger all verified live
+### data-analysis-agent relive — 07:15:54
+ok  	data-analysis-agent	0.002s
+generating 200,000 rows inside one machine — once…
+forking analysis lanes — byte-identical dataset copies…
+
+dataset: 200,000 rows, 3.8MB — generated once, never transferred
+lanes: 3 fork-identical analysis lanes, dataset sha256 IDENTICAL across all lanes: b4af90856a836afa…
+  region: 4 groups, top: north $119,839,559, east $66,175,100, west $52,973,428
+  month: 12 groups, top: 6 $22,398,561, 5 $22,298,437, 2 $22,290,594
+  region+month: 48 groups, top: north/3 $10,242,254, north/8 $10,148,203, north/11 $10,121,124
+context: 2.2KB total across all lanes — compression 1745x
+wall-clock: 3.5s — generation once, dimensions in parallel
+go-exit: 0
+### data-analysis-agent RELIVE-DONE 07:15:59
