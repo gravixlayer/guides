@@ -37,6 +37,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Insurance multi-carrier submission](insurance-multi-carrier-submission/) | Submits one application to three carrier portals in parallel — quotes compared, binding parked behind native approval until a broker resolves it | ~5 |
 | [AI answer visibility monitoring](ai-answer-visibility-monitoring/) | Queries a JS-gated answer engine through a real browser — citations extracted, brand share-of-voice verified exactly | ~5 |
 | [Web intelligence at scale](web-intelligence-at-scale/) | Crawls a batch of sites across parallel browser lanes — rendered-markup fingerprints correlated into exact market segmentation | ~5 |
+| [Continuous portal monitoring](continuous-portal-monitoring/) | One signed-in session outlives the portal's idle expiry — every transition captured, zero re-logins, control-probe verified | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 
 Each guide directory contains the guide itself (README), complete

@@ -1,0 +1,21 @@
+$ npm start
+
+one machine — portal fixture, monitor session, control session…
+signing in the monitor — once, for the whole watch…
+signing in the control — it goes idle immediately…
+watching for 78s at 6s cadence — portal expires idle sessions at 20s…
+
+continuous portal monitoring — one session, every transition, zero re-logins
+watch: 94s at 6s cadence — portal idle expiry 20s
+session continuity: continuous — zero 401s, zero re-logins
+transitions captured: SHP-101→linehaul, SHP-102→customs cleared, SHP-101→at hub, SHP-101→delivered, SHP-102→out for delivery
+control session (idle): dead as expected — the portal's expiry is real
+correctness: VERIFIED — continuous monitoring with zero lapses
+wall-clock: 94.2s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
+
+Engineering note: the control probe runs mid-watch at 35s — by then the idle
+token is far past expiry. Early probe design iterations also revealed that
+machine exec-channel output can become unreliable after extended heavy
+browser sessions; the mid-watch probe is both correct and robust against it.
