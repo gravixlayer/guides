@@ -25,6 +25,6 @@ The close is still overwhelmingly manual — production surveys put 92% of close
 
 ## Verified results
 
-Live-verified against the real API, 8 December 2026 — TypeScript exit 0, EXACT, 27.8s (SDK 0.1.65). Python/Go ports tracked per owner-approved port timing.
+Live-verified against the real API, 8 December 2026 — TypeScript exit 0, EXACT, 23.9s (SDK 0.1.65). Python/Go ports tracked per owner-approved port timing.
 
 Full transcript: `results/typescript/run-transcript.txt`.

@@ -26,6 +26,6 @@ Legacy desktop applications — insurance rating tools, ERP clients, claims adju
 
 ## Verified results
 
-Live-verified against the real API, 8 December 2026 — TypeScript exit 0, EXACT, 24.3s (SDK 0.1.65). Python/Go ports tracked per owner-approved port timing.
+Live-verified against the real API, 8 December 2026 — TypeScript exit 0, EXACT, 18.3s (SDK 0.1.65). Python/Go ports tracked per owner-approved port timing.
 
 Full transcript: `results/typescript/run-transcript.txt`.

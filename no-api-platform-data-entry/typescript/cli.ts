@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /** Executable entrypoint — thin shell over the tested library. */
 import { GravixLayer } from "gravixlayer";
-import { LEGACY_APP, CLAIMS, enterClaim, renderReport, verifyRecords, type MachineLike, type EnteredRecord } from "./main.ts";
+import { LEGACY_APP, CLAIMS, claimActions, renderReport, verifyRecords, type MachineLike, type EnteredRecord } from "./main.ts";
 
 if (!process.env.GRAVIXLAYER_API_KEY) {
   console.error("error: GRAVIXLAYER_API_KEY is not set — the one required secret.");
@@ -33,9 +33,16 @@ try {
   if (!anchorRead.stdout.trim()) throw new Error("application published no anchors — window may not have mapped");
   const anchors = JSON.parse(anchorRead.stdout.trim());
 
-  console.log(`entering ${CLAIMS.length} claims through the GUI — pixels only…`);
+  console.log(`entering ${CLAIMS.length} claims through the GUI — one server-side batch each…`);
+  const desktop = gx.runtime.desktop as unknown as {
+    act(id: string, batch: { actions: unknown[]; settleMs?: number; timeoutMs?: number }): Promise<unknown>;
+  };
   for (const claim of CLAIMS) {
-    await enterClaim(machine.desktop, anchors, claim);
+    await desktop.act(machine.runtimeId, {
+      actions: claimActions(anchors, claim),
+      settleMs: 350,
+      timeoutMs: 12000,
+    });
     console.log(`  entered ${claim.id}`);
   }
 

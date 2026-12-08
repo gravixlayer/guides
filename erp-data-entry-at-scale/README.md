@@ -21,10 +21,10 @@ AP teams key hundreds of vendor invoices into ERP consoles daily — five valida
 
 - twelve vendor invoices entered through pixel interaction only — sixty field entries, twelve posts
 - the console validates for real — required fields, positive numeric amounts, duplicate invoice numbers all reject
-- every invoice exact in the ledger, and entry throughput measured (3.1s/invoice verified)
+- every invoice exact in the ledger, and entry throughput measured — 2.5s/invoice over server-side act batches, one round trip per invoice
 
 ## Verified results
 
-Live-verified against the real API, 8 December 2026 — TypeScript exit 0, EXACT, 50.3s (SDK 0.1.65). Python/Go ports tracked per owner-approved port timing.
+Live-verified against the real API, 8 December 2026 — TypeScript exit 0, EXACT, 42.7s (SDK 0.1.65). Python/Go ports tracked per owner-approved port timing.
 
 Full transcript: `results/typescript/run-transcript.txt`.

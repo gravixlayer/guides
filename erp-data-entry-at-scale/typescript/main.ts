@@ -99,6 +99,36 @@ export const INVOICES = [
   { vendor: "HARROW INDUSTRIAL", invoice_no: "HI-2024-1111", invoice_date: "2024-10-28", amount: "266.80", cost_center: "CC-5300" },
 ] as const;
 
+// one input action inside a display batch — the platform executes the whole
+// sequence server-side in a single round trip, waits included. First-class
+// latency discipline: the network never interleaves with the entry timing.
+export interface DisplayAction {
+  kind: "click" | "type" | "wait";
+  x?: number;
+  y?: number;
+  key?: { text: string };
+  ms?: number;
+}
+
+/** The complete entry sequence for one invoice, as data — every click, every
+ *  keystroke, every settle wait, in order. Testable without a machine: the
+ *  batch IS the entry logic, the platform executes it verbatim. */
+export function invoiceActions(anchors: Record<string, [number, number]>, inv: typeof INVOICES[number]): DisplayAction[] {
+  const actions: DisplayAction[] = [];
+  for (const field of ["vendor", "invoice_no", "invoice_date", "amount", "cost_center"] as const) {
+    const [x, y] = anchors[field];
+    // click to focus, a beat for the focus event to land, the text, a beat
+    // for the field to absorb it — inside the machine's own time domain
+    actions.push({ kind: "click", x, y });
+    actions.push({ kind: "wait", ms: 90 });
+    actions.push({ kind: "type", key: { text: inv[field] } });
+    actions.push({ kind: "wait", ms: 60 });
+  }
+  const [px, py] = anchors.post;
+  actions.push({ kind: "click", x: px, y: py });
+  return actions;
+}
+
 export interface CmdResult { success: boolean; stdout: string; stderr: string; exitCode: number }
 export interface MachineLike {
   runtimeId: string;

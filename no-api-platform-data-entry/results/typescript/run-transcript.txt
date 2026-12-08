@@ -12,7 +12,7 @@ claims entered through the GUI: 3/3 — pixel interaction only
   CLM-1002: BLUEPORT CLINIC · $318.75
   CLM-1003: HARROW MEDICAL · $2915.00
 correctness: EXACT — every record pixel-entered and backend-verified
-wall-clock: 24.3s
+wall-clock: 18.3s
 
 exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
 
@@ -22,3 +22,5 @@ Platform notes discovered during verification:
   - the window manager controls final window placement — anchors must be
     discovered, never assumed; the fixture publishes its own widget anchors,
     the same role accessibility APIs play in production RPA
+
+Batch-native rewrite (same day, review-driven): one act batch per claim. Baseline 24.3s.

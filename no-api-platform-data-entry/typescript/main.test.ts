@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LEGACY_APP, CLAIMS, verifyRecords, renderReport, enterClaim, type Anchors } from "./main.ts";
+import { LEGACY_APP, CLAIMS, verifyRecords, renderReport, claimActions, type Anchors } from "./main.ts";
 
 test("the fixture is a real no-API application — GUI or nothing", () => {
   assert.ok(LEGACY_APP.includes("tkinter"), "native desktop toolkit");
@@ -35,18 +35,17 @@ test("verifyRecords demands exact backend truth", () => {
   assert.equal(verifyRecords(wrong).exact, false, "one wrong cent fails — the precision matters");
 });
 
-test("enterClaim drives pixels only — no exec-plane state writes", async () => {
-  const ops: string[] = [];
-  const fakeDesktop = {
-    screenshot: async () => null,
-    leftClick: async (x: number, y: number) => { ops.push(`click:${x},${y}`); },
-    write: async (t: string) => { ops.push(`type:${t}`); },
-  };
+test("claimActions emits the complete entry as one ordered batch — pixels only", () => {
   const anchors: Anchors = { claim_id: [454, 230], provider: [454, 310], amount: [454, 390], submit: [380, 454] };
-  await enterClaim(fakeDesktop, anchors, CLAIMS[0]);
-  const types = ops.filter((o) => o.startsWith("type:"));
-  assert.deepEqual(types.map((t) => t.slice(5)), ["CLM-1001", "MERIDIAN HEALTH", "1240.50"]);
-  assert.ok(ops.filter((o) => o.startsWith("click:")).length === 4, "three fields + submit");
+  const actions = claimActions(anchors, CLAIMS[0]);
+  // three fields × (click, wait, type, wait) + submit click = 13 actions
+  assert.equal(actions.length, 13);
+  const typed = actions.filter((a) => a.kind === "type").map((a) => a.key?.text);
+  assert.deepEqual(typed, ["CLM-1001", "MERIDIAN HEALTH", "1240.50"]);
+  assert.equal(actions.filter((a) => a.kind === "click").length, 4, "three fields + submit");
+  assert.equal(actions.at(-1)?.kind, "click", "ends on the submit click");
+  const clicks = actions.filter((a) => a.kind === "click");
+  assert.deepEqual([clicks[0].x, clicks[0].y], [454, 230], "first click is the claim-id anchor");
 });
 
 test("renderReport declares exact verification", () => {

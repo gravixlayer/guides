@@ -92,6 +92,35 @@ export const CLOSE_SCHEDULE = [
   { account: "6150 - Insurance expense", memo: "oct amortization", debit: "775.00", credit: "" },
 ] as const;
 
+// one input action inside a display batch — executed server-side in a single
+// round trip, waits included; the network never interleaves with entry timing
+export interface DisplayAction {
+  kind: "click" | "type" | "wait";
+  x?: number;
+  y?: number;
+  key?: { text: string };
+  ms?: number;
+}
+
+/** The complete entry sequence for one journal line, as data — testable
+ *  without a machine. Double-entry lines key exactly one of debit/credit:
+ *  empty fields are never clicked into, exactly like a disciplined operator. */
+export function journalLineActions(anchors: Record<string, [number, number]>, line: typeof CLOSE_SCHEDULE[number]): DisplayAction[] {
+  const actions: DisplayAction[] = [];
+  for (const field of ["account", "memo", "debit", "credit"] as const) {
+    const value = line[field];
+    if (!value) continue;
+    const [x, y] = anchors[field];
+    actions.push({ kind: "click", x, y });
+    actions.push({ kind: "wait", ms: 180 });
+    actions.push({ kind: "type", key: { text: value } });
+    actions.push({ kind: "wait", ms: 120 });
+  }
+  const [px, py] = anchors.post;
+  actions.push({ kind: "click", x: px, y: py });
+  return actions;
+}
+
 export interface CmdResult { success: boolean; stdout: string; stderr: string; exitCode: number }
 export interface MachineLike {
   runtimeId: string;

@@ -113,24 +113,35 @@ export interface MachineLike {
   kill(): Promise<unknown>;
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// one input action inside a display batch — the platform executes the whole
+// sequence server-side in a single round trip, waits included. First-class
+// latency discipline: the network never interleaves with the entry timing.
+export interface DisplayAction {
+  kind: "click" | "type" | "wait";
+  x?: number;
+  y?: number;
+  key?: { text: string };
+  ms?: number;
+}
 
-/** enter one claim through the GUI — click, type, submit; pixels only */
-export async function enterClaim(desktop: DesktopLike, anchors: Anchors, claim: typeof CLAIMS[number]): Promise<void> {
-  await desktop.leftClick(anchors.claim_id[0], anchors.claim_id[1]);
-  await sleep(400);
-  await desktop.write(claim.id, 25);
-  await sleep(250);
-  await desktop.leftClick(anchors.provider[0], anchors.provider[1]);
-  await sleep(400);
-  await desktop.write(claim.provider, 25);
-  await sleep(250);
-  await desktop.leftClick(anchors.amount[0], anchors.amount[1]);
-  await sleep(400);
-  await desktop.write(claim.amount, 25);
-  await sleep(250);
-  await desktop.leftClick(anchors.submit[0], anchors.submit[1]);
-  await sleep(900);
+/** the complete entry sequence for one claim, as data — every click, every
+ *  keystroke, in order. Testable without a machine: the batch IS the entry
+ *  logic; the platform executes it verbatim in the machine's own time domain. */
+export function claimActions(anchors: Anchors, claim: typeof CLAIMS[number]): DisplayAction[] {
+  const steps: Array<[readonly [number, number], string]> = [
+    [anchors.claim_id, claim.id],
+    [anchors.provider, claim.provider],
+    [anchors.amount, claim.amount],
+  ];
+  const actions: DisplayAction[] = [];
+  for (const [[x, y], text] of steps) {
+    actions.push({ kind: "click", x, y });
+    actions.push({ kind: "wait", ms: 180 });
+    actions.push({ kind: "type", key: { text } });
+    actions.push({ kind: "wait", ms: 120 });
+  }
+  actions.push({ kind: "click", x: anchors.submit[0], y: anchors.submit[1] });
+  return actions;
 }
 
 export interface EnteredRecord { "Claim ID": string; Provider: string; Amount: string }

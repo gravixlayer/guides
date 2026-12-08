@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /** Executable entrypoint — thin shell over the tested library. */
 import { GravixLayer } from "gravixlayer";
-import { LEDGER_APP, CLOSE_SCHEDULE, renderReport, verifyClose, type MachineLike } from "./main.ts";
+import { LEDGER_APP, CLOSE_SCHEDULE, journalLineActions, renderReport, verifyClose, type MachineLike } from "./main.ts";
 
 if (!process.env.GRAVIXLAYER_API_KEY) {
   console.error("error: GRAVIXLAYER_API_KEY is not set — the one required secret.");
@@ -16,8 +16,7 @@ console.log("one desktop machine — the closing desktop…");
 const machine = (await gx.runtime.create({ template: "desktop-small" })) as unknown as MachineLike;
 const desktop = gx.runtime.desktop as unknown as {
   enable(id: string): Promise<unknown>;
-  click(id: string, x: number, y: number): Promise<unknown>;
-  type(id: string, text: string): Promise<unknown>;
+  act(id: string, batch: { actions: unknown[]; settleMs?: number; timeoutMs?: number }): Promise<unknown>;
 };
 
 const sh = async (cmd: string) => machine.runCmd("sh", { args: ["-c", cmd], timeout: 30 });
@@ -32,20 +31,13 @@ try {
 
   const anchors = JSON.parse((await sh("cat /tmp/close/anchors.json")).stdout.trim());
 
-  console.log(`keying ${CLOSE_SCHEDULE.length} adjusting entries through the GUI — pixels only…`);
+  console.log(`keying ${CLOSE_SCHEDULE.length} adjusting entries — one server-side batch each…`);
   for (const line of CLOSE_SCHEDULE) {
-    for (const field of ["account", "memo", "debit", "credit"] as const) {
-      const value = line[field];
-      if (!value) continue;
-      const a = anchors[field];
-      await desktop.click(machine.runtimeId, a[0], a[1]);
-      await sleep(280);
-      await desktop.type(machine.runtimeId, value);
-      await sleep(220);
-    }
-    const p = anchors.post;
-    await desktop.click(machine.runtimeId, p[0], p[1]);
-    await sleep(800);
+    await desktop.act(machine.runtimeId, {
+      actions: journalLineActions(anchors, line),
+      settleMs: 350,
+      timeoutMs: 12000,
+    });
     console.log(`  posted ${line.account}`);
   }
 

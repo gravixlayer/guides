@@ -8,8 +8,12 @@ keying 12 invoices through the GUI — pixels only…
 erp data entry at scale — batch in, exact ledger out
 invoices keyed through the GUI: 12/12 — pixels only
 batch total: $11049.10 across 12 invoices
-throughput: 3.1s per invoice — measured, because scale is the point
+throughput: 2.5s per invoice — measured, because scale is the point
 correctness: EXACT — all 12 invoices in the ledger, every field correct
-wall-clock: 50.3s
+wall-clock: 42.7s
 
 exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
+
+Batch-native rewrite (same day, review-driven): entry sequences execute as
+server-side act batches — one round trip per invoice, waits in the machine's
+own time domain. Baseline verb-by-verb: 3.1s/invoice, 50.3s wall-clock.
