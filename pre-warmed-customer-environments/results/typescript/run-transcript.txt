@@ -1,0 +1,14 @@
+$ npm start
+
+one machine — prepare, pause, resume, verify warmth…
+preparing the customer environment — the expensive cold path…
+
+pre-warmed customer environments — prepare once, resume warm
+cold preparation: 2.5s — index build, dependency manifest, app files
+pause → resume: machine suspended and resumed through the platform lifecycle
+resume-to-ready: 457ms — vs 2502ms cold
+warm state: index hash byte-exact across suspension
+correctness: VERIFIED — nothing recomputed, nothing lost
+wall-clock: 3.8s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
