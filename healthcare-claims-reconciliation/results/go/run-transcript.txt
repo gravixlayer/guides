@@ -1,0 +1,16 @@
+$ go run .
+
+phase 1 — sign in once, export the durable auth state…
+  signed in; portable auth state exported (1 cookies)
+  sign-in machine destroyed — the profile must survive without it
+phase 2 — fresh machine, imported auth state, reconcile with zero logins…
+
+healthcare claims reconciliation — durable auth state, zero re-login
+sign-in events: 1 total — the reconciliation machine never touched the login form
+claims read: 6 — finalized: 4, in-review deferred: 2
+reconciled: paid total $1648.49 across 3 paid claims — denial flagged: CLM-1003
+EOBs downloaded: EOB-CLM-1001.pdf (799 bytes), EOB-CLM-1002.pdf (797 bytes), EOB-CLM-1003.pdf (837 bytes), EOB-CLM-1005.pdf (795 bytes)
+correctness vs fixture truth: EXACT MATCH
+wall-clock: 14.7s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer Go SDK 0.1.12

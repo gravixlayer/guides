@@ -8,6 +8,7 @@ results/osworld-runs/
 # internal working documents — verification scaffolding and project tracking
 # are never shipped: readers get per-language artifacts, not our comparisons
 TRACKING.md
+backlog.md
 ISSUES.md
 **/results/parity.md
 
