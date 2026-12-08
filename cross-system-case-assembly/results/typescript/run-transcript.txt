@@ -1,0 +1,19 @@
+$ npm start
+
+one desktop machine — two systems that never integrated…
+invoking PolicyAdmin export — File menu, pixel navigation…
+invoking ClaimsDesk export — File menu, pixel navigation…
+
+cross-system case assembly — pixel-invoked exports, one exact case file
+systems: PolicyAdmin v6 (coverage) · ClaimsDesk 3.1 (loss) — never integrated
+
+CASE FILE — assembled for review
+insured: Harrow Manufacturing LLC
+policy: POL-88412-HM · coverage limit $2500000
+claim: CLM-2024-0884 · loss $184250.00 on 2024-09-14
+status: under review
+
+correctness: EXACT — every fact exported through pixel-invoked exports and assembled correctly
+wall-clock: 15.8s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65

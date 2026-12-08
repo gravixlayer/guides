@@ -53,6 +53,8 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [ERP data entry at scale](erp-data-entry-at-scale/) | Batch volume through validated entry — throughput measured, every line exact | ~10 |
 | [Desktop application testing](desktop-application-testing/) | Intent-driven cases through pixels — backend verdicts exact | ~5 |
 | [Safe computer-use operations](safe-computer-use-operations/) | Destructive-verb gates, simulate-first — backend proof of what survives | ~5 |
+| [Cross-system case assembly](cross-system-case-assembly/) | Pixel-invoked exports from two never-integrated systems — one exact case file | ~5 |
+| [Prior authorization processing](prior-authorization-processing/) | EHR export → payer console entry, real validation — auth exact in payer log | ~5 |
 | [Supply chain carrier tracking](supply-chain-carrier-tracking/) | Batch shipment lookups across carrier portals — statuses normalized into one vocabulary, exceptions escalated | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 

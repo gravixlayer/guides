@@ -1,0 +1,15 @@
+$ npm start
+
+one desktop machine — the EHR and the payer console…
+invoking the EHR referral export — pixels only…
+  exported: PT-448201 · M17.9 · 27447
+entering the payer console — one server-side batch, validation is real…
+
+prior authorization processing — referral out of the EHR, authorization in the payer log
+exported through pixel navigation: PT-448201 · M17.9 · 27447 · Dr. A. Reyes
+payer validation: all-fields-required + npi format + diagnosis format — real rejection paths
+authorization: AUTH-386FC9D2
+correctness: EXACT — authorization AUTH-386FC9D2 in the payer log matches the independent expectation
+wall-clock: 18.1s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
