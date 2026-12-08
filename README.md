@@ -43,6 +43,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Ad verification & brand safety](ad-verification-brand-safety/) | Real-browser ad verification — bot evasion reproduced, placements materialize only in a real browser, violations exact | ~5 |
 | [Compliance evidence capture](compliance-evidence-capture/) | Audit evidence behind no API — control states captured as structured data, exact verification with findings | ~5 |
 | [IT access provisioning](it-access-provisioning/) | Offboarding the non-SCIM long tail — parallel deprovisioning proven by denied logins, not list-absence | ~5 |
+| [Deep research agents](deep-research-agents/) | Multi-hop investigation on sandbox compute — iterative deepening, verified evidence chain | ~5 |
 | [Supply chain carrier tracking](supply-chain-carrier-tracking/) | Batch shipment lookups across carrier portals — statuses normalized into one vocabulary, exceptions escalated | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 

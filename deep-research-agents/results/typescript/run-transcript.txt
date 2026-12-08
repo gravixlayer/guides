@@ -1,0 +1,13 @@
+$ npm start
+
+one sandbox — corpus + researcher, compute inside…
+running the multi-hop research loop…
+
+deep research agents — multi-hop investigation, verified evidence chain
+question: temperature constraint + logging requirement, three hops deep
+evidence chain: doc-blueport → doc-coldchain → doc-harrow → doc-market → doc-meridian
+answer: minus 18 celsius · logging every 15 minutes · contract 60 percent of revenue
+correctness vs fixture truth: EXACT MATCH — every hop correct
+wall-clock: 0.3s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
