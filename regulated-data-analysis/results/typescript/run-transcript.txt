@@ -1,0 +1,12 @@
+$ npm start
+
+two isolated machines — one per client, concurrent…
+
+regulated data analysis — per-client isolation, exact reconciliation
+  client-a: in $4700.00 · out $2900.00 · closing $1800.00 · reconciles true
+  client-b: in $2150.00 · out $550.00 · closing $1600.00 · reconciles true
+isolation: each client analyzed in its own machine — distinct totals prove no cross-contamination
+correctness vs fixture truth: EXACT MATCH — both clients
+wall-clock: 0.3s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
