@@ -1,0 +1,21 @@
+$ npm start
+
+one desktop machine — the calculator under test…
+executing 5 intent-driven cases — one batch each…
+  executed: addition
+  executed: multiplication
+  executed: subtraction
+  executed: divide by zero shows error, not a number
+  executed: clear resets state — stray input after clear does not chain
+
+desktop application testing — intent in, verdicts out, pixels throughout
+cases executed: 5/5
+  pass · addition — expected 12, got 12
+  pass · multiplication — expected 48, got 48
+  pass · subtraction — expected 5, got 5
+  pass · divide by zero shows error, not a number — expected error, got error
+  pass · clear resets state — stray input after clear does not chain — expected 4, got 4
+correctness: EXACT — all 5 intent-driven cases pass, pixels only
+wall-clock: 17.0s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
