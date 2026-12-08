@@ -1,0 +1,24 @@
+$ npm start
+
+one desktop machine — the legacy claims console…
+entering 3 claims through the GUI — pixels only…
+  entered CLM-1001
+  entered CLM-1002
+  entered CLM-1003
+
+no-api platform data entry — pixels in, backend truth out
+claims entered through the GUI: 3/3 — pixel interaction only
+  CLM-1001: MERIDIAN HEALTH · $1240.50
+  CLM-1002: BLUEPORT CLINIC · $318.75
+  CLM-1003: HARROW MEDICAL · $2915.00
+correctness: EXACT — every record pixel-entered and backend-verified
+wall-clock: 24.3s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
+
+Platform notes discovered during verification:
+  - the pixel plane is opt-in: desktop.enable(runtimeId) before driving the GUI
+  - X applications launch with XAUTHORITY=/var/lib/desktop/Xauthority DISPLAY=:0
+  - the window manager controls final window placement — anchors must be
+    discovered, never assumed; the fixture publishes its own widget anchors,
+    the same role accessibility APIs play in production RPA

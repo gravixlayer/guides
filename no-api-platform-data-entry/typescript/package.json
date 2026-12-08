@@ -1,0 +1,1 @@
+{"name":"no-api-platform-data-entry","private":true,"type":"module","scripts":{"start":"tsx cli.ts","test":"tsx --test main.test.ts"},"dependencies":{"gravixlayer":"^0.1.65"},"devDependencies":{"tsx":"^4.19.2","typescript":"^5.6.3"}}
