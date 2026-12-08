@@ -50,6 +50,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Autonomous CI repair](autonomous-ci-repair/) | Red build in, green out — diagnosis, minimal fix, cache invalidation lesson | ~5 |
 | [No-API platform data entry](no-api-platform-data-entry/) | Pixel-driven desktop entry — anchors discovered, backend-verified exact | ~10 |
 | [Financial close & reconciliation](financial-close-reconciliation/) | Double-entry journal keyed through pixels — debits equal credits to the cent | ~10 |
+| [ERP data entry at scale](erp-data-entry-at-scale/) | Batch volume through validated entry — throughput measured, every line exact | ~10 |
 | [Supply chain carrier tracking](supply-chain-carrier-tracking/) | Batch shipment lookups across carrier portals — statuses normalized into one vocabulary, exceptions escalated | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 

@@ -1,0 +1,15 @@
+$ npm start
+
+one desktop machine — the ERP AP console…
+keying 12 invoices through the GUI — pixels only…
+  posted MOS-2024-1100
+  … (12/12 posted)
+
+erp data entry at scale — batch in, exact ledger out
+invoices keyed through the GUI: 12/12 — pixels only
+batch total: $11049.10 across 12 invoices
+throughput: 3.1s per invoice — measured, because scale is the point
+correctness: EXACT — all 12 invoices in the ledger, every field correct
+wall-clock: 50.3s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
