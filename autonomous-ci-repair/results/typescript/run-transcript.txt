@@ -1,0 +1,17 @@
+$ npm start
+
+one sandbox — failing repo, repair loop inside…
+running the repair loop…
+
+autonomous ci repair — red in, green out, minimal fix
+baseline: suite red as shipped — the failure is real
+diagnosis: boundary-inversion · fix applied: true · iterations: 2
+after repair: 5 tests green
+correctness: VERIFIED — one minimal fix, full suite green
+wall-clock: 0.7s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
+
+Note: the repair loop clears stale bytecode caches after rewriting source —
+same-second mtime + same size would otherwise reload the pre-fix .pyc and the
+fix silently never runs. A real CI failure mode, reproduced and handled.

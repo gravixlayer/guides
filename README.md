@@ -47,6 +47,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Regulated data analysis](regulated-data-analysis/) | Per-client isolated sandboxes — exact decimal reconciliation, structural isolation proof | ~5 |
 | [Pre-warmed customer environments](pre-warmed-customer-environments/) | Prepare once, resume warm — pause/resume lifecycle with byte-exact state and timing proof | ~5 |
 | [Coding agents as a service](coding-agents-as-a-service/) | Concurrent per-task sandboxes — artifacts self-tested inside, exact verification | ~5 |
+| [Autonomous CI repair](autonomous-ci-repair/) | Red build in, green out — diagnosis, minimal fix, cache invalidation lesson | ~5 |
 | [Supply chain carrier tracking](supply-chain-carrier-tracking/) | Batch shipment lookups across carrier portals — statuses normalized into one vocabulary, exceptions escalated | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 
