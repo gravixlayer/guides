@@ -120,9 +120,9 @@ export function invoiceActions(anchors: Record<string, [number, number]>, inv: t
     // click to focus, a beat for the focus event to land, the text, a beat
     // for the field to absorb it — inside the machine's own time domain
     actions.push({ kind: "click", x, y });
-    actions.push({ kind: "wait", ms: 90 });
+    actions.push({ kind: "wait", ms: 180 });
     actions.push({ kind: "type", key: { text: inv[field] } });
-    actions.push({ kind: "wait", ms: 60 });
+    actions.push({ kind: "wait", ms: 120 });
   }
   const [px, py] = anchors.post;
   actions.push({ kind: "click", x: px, y: py });
