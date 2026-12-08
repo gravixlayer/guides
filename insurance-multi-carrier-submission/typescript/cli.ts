@@ -55,7 +55,7 @@ async function runBinding(machine: MachineLike, carrier: CarrierId) {
   // the binding flow needs its browser id visible to the broker before it
   // parks — share it through this holder
   const shared: { browserId?: string } = {};
-  const binding = bindWithApprovalShared(machine, carrier, shared);
+  const binding = bindWithApproval(machine, carrier, shared);
   const broker = (async () => {
     const deadline = Date.now() + 120_000;
     while (!shared.browserId && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
@@ -74,8 +74,4 @@ async function runBinding(machine: MachineLike, carrier: CarrierId) {
   })();
   const [bound] = await Promise.all([binding, broker]);
   return bound;
-}
-
-async function bindWithApprovalShared(machine: MachineLike, carrier: CarrierId, shared: { browserId?: string }) {
-  return bindWithApproval(machine, carrier, shared);
 }

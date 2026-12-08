@@ -89,9 +89,8 @@ sys.exit(1 if failed else 0)
     return r.returncode, r.stdout + r.stderr
 
 def diagnose(output):
-    # the failing assertion tells us the boundary inversion
-    if "test_clamp_below" in output and "assert -5" not in output:
-        return "boundary-inversion"
+    # the failing assertion in the clamp tests is the boundary inversion —
+    # the runner prints FAILED: <test name> with the full traceback
     if "FAILED" in output and "clamp" in output:
         return "boundary-inversion"
     return "unknown"
@@ -147,6 +146,7 @@ export interface MachineLike {
 
 export interface RepairResult {
   iterations: number;
+  baseline_red: boolean;
   diagnosis: string | null;
   fix_applied: boolean;
   final_green: boolean;

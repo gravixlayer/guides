@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /** Executable entrypoint — thin shell over the tested library. */
 import { GravixLayer } from "gravixlayer";
-import { EXPECTED, runResearch, renderReport, type MachineLike } from "./main.ts";
+import { isCorrect, runResearch, renderReport, type MachineLike } from "./main.ts";
 
 if (!process.env.GRAVIXLAYER_API_KEY) {
   console.error("error: GRAVIXLAYER_API_KEY is not set — the one required secret.");
@@ -19,13 +19,7 @@ try {
   const result = await runResearch(machine);
   console.log();
   console.log(renderReport(result, (Date.now() - started) / 1000));
-  const correct =
-    result.temperature === EXPECTED.temperature &&
-    result.logging_interval === EXPECTED.logging_interval &&
-    result.revenue_share === EXPECTED.revenue_share &&
-    result.hops >= EXPECTED.minHops &&
-    EXPECTED.requiredDocs.every((d) => result.chain.includes(d));
-  process.exit(correct ? 0 : 1);
+  process.exit(isCorrect(result) ? 0 : 1);
 } finally {
   await machine.kill().catch(() => {});
 }

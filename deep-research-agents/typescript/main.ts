@@ -135,13 +135,16 @@ export async function runResearch(machine: MachineLike): Promise<ResearchResult>
   return JSON.parse(run.stdout.trim());
 }
 
-export function renderReport(result: ResearchResult, wallSeconds: number): string {
-  const correct =
-    result.temperature === EXPECTED.temperature &&
+export function isCorrect(result: ResearchResult): boolean {
+  return result.temperature === EXPECTED.temperature &&
     result.logging_interval === EXPECTED.logging_interval &&
     result.revenue_share === EXPECTED.revenue_share &&
     result.hops >= EXPECTED.minHops &&
     EXPECTED.requiredDocs.every((d) => result.chain.includes(d));
+}
+
+export function renderReport(result: ResearchResult, wallSeconds: number): string {
+  const correct = isCorrect(result);
   return [
     "deep research agents — multi-hop investigation, verified evidence chain",
     `question: temperature constraint + logging requirement, three hops deep`,

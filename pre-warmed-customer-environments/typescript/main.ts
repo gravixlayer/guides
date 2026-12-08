@@ -9,7 +9,7 @@
  * later — resume and everything is exactly where it was, in milliseconds.
  *
  * What the run proves:
- *   1. real preparation work: a hash-chained workspace index (400k rounds),
+ *   1. real preparation work: a hash-chained workspace index (3M rounds),
  *      dependency manifest, application files
  *   2. pause and resume through the platform lifecycle — the machine is
  *      genuinely suspended in between
