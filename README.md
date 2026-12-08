@@ -55,6 +55,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Safe computer-use operations](safe-computer-use-operations/) | Destructive-verb gates, simulate-first — backend proof of what survives | ~5 |
 | [Cross-system case assembly](cross-system-case-assembly/) | Pixel-invoked exports from two never-integrated systems — one exact case file | ~5 |
 | [Prior authorization processing](prior-authorization-processing/) | EHR export → payer console entry, real validation — auth exact in payer log | ~5 |
+| [Cross-application office workflows](cross-application-office-workflows/) | Hours out of the tracker, invoices in the writer — totals exact | ~5 |
 | [Supply chain carrier tracking](supply-chain-carrier-tracking/) | Batch shipment lookups across carrier portals — statuses normalized into one vocabulary, exceptions escalated | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 
