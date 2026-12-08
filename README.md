@@ -39,6 +39,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Web intelligence at scale](web-intelligence-at-scale/) | Crawls a batch of sites across parallel browser lanes — rendered-markup fingerprints correlated into exact market segmentation | ~5 |
 | [Continuous portal monitoring](continuous-portal-monitoring/) | One signed-in session outlives the portal's idle expiry — every transition captured, zero re-logins, control-probe verified | ~5 |
 | [Vendor invoice collection](vendor-invoice-collection/) | Month-end invoice hunt across supplier portals — PDFs downloaded, totals extracted, exact reconciliation | ~5 |
+| [Embedded browser agents](embedded-browser-agents/) | Products embedding per-user agents — isolated machines, view-only live links, exact per-user isolation | ~5 |
 | [Supply chain carrier tracking](supply-chain-carrier-tracking/) | Batch shipment lookups across carrier portals — statuses normalized into one vocabulary, exceptions escalated | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 

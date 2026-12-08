@@ -1,0 +1,18 @@
+$ npm start
+
+spinning up 3 embedded agent sessions — one machine per user…
+
+embedded browser agents — one machine per user, live view, full isolation
+concurrent users: 3 — each on their own machine
+live-view urls: 3/3 sessions
+  maya@example.com: growth · 12 seats · $480 mrr — correct
+  owen@example.com: starter · 3 seats · $90 mrr — correct
+  priya@example.com: scale · 40 seats · $2100 mrr — correct
+correctness: EXACT — every user saw exactly their own data
+wall-clock: 8.0s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
+
+Platform note: browser.view() mints capture only after navigation —
+browser-internal start pages cannot be captured. role:'watch' yields
+view-only links, the embedding-safe shape.
