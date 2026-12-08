@@ -38,6 +38,8 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [AI answer visibility monitoring](ai-answer-visibility-monitoring/) | Queries a JS-gated answer engine through a real browser — citations extracted, brand share-of-voice verified exactly | ~5 |
 | [Web intelligence at scale](web-intelligence-at-scale/) | Crawls a batch of sites across parallel browser lanes — rendered-markup fingerprints correlated into exact market segmentation | ~5 |
 | [Continuous portal monitoring](continuous-portal-monitoring/) | One signed-in session outlives the portal's idle expiry — every transition captured, zero re-logins, control-probe verified | ~5 |
+| [Vendor invoice collection](vendor-invoice-collection/) | Month-end invoice hunt across supplier portals — PDFs downloaded, totals extracted, exact reconciliation | ~5 |
+| [Supply chain carrier tracking](supply-chain-carrier-tracking/) | Batch shipment lookups across carrier portals — statuses normalized into one vocabulary, exceptions escalated | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 
 Each guide directory contains the guide itself (README), complete
