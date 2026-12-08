@@ -1,0 +1,19 @@
+$ npm start
+
+one machine — admin console fixture, auditor session…
+auditor signed in — capturing evidence surfaces…
+
+compliance evidence capture — control states as structured audit proof
+evidence surfaces: user access (3 users) · security config · audit logging
+controls captured: 6
+  mfa-required: enforced
+  session-timeout: 30 minutes
+  password-policy: 14 chars, rotation 90d
+  audit-enabled: enabled
+  log-retention: 365 days
+  export-destination: siem-primary
+findings: priya@example.com: MFA enrollment pending
+correctness vs fixture truth: EXACT MATCH
+wall-clock: 8.0s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65

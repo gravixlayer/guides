@@ -1,0 +1,17 @@
+{
+  "name": "compliance-evidence-capture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx cli.ts",
+    "test": "tsx --test main.test.ts"
+  },
+  "dependencies": {
+    "gravixlayer": "^0.1.65"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.5.0"
+  }
+}
