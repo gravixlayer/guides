@@ -49,6 +49,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Coding agents as a service](coding-agents-as-a-service/) | Concurrent per-task sandboxes — artifacts self-tested inside, exact verification | ~5 |
 | [Autonomous CI repair](autonomous-ci-repair/) | Red build in, green out — diagnosis, minimal fix, cache invalidation lesson | ~5 |
 | [No-API platform data entry](no-api-platform-data-entry/) | Pixel-driven desktop entry — anchors discovered, backend-verified exact | ~10 |
+| [Financial close & reconciliation](financial-close-reconciliation/) | Double-entry journal keyed through pixels — debits equal credits to the cent | ~10 |
 | [Supply chain carrier tracking](supply-chain-carrier-tracking/) | Batch shipment lookups across carrier portals — statuses normalized into one vocabulary, exceptions escalated | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 

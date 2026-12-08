@@ -1,0 +1,21 @@
+$ npm start
+
+one desktop machine — the closing desktop…
+keying 6 adjusting entries through the GUI — pixels only…
+  posted 6200 - Depreciation expense
+  posted 1520 - Accumulated depreciation
+  posted 6300 - Payroll accrual
+  posted 2110 - Accrued payroll
+  posted 1250 - Prepaid insurance
+  posted 6150 - Insurance expense
+
+financial close & reconciliation — journal lines in, balanced close out
+adjusting entries keyed through the GUI: 6/6 — pixels only
+reconciliation: debits $16825.00 = credits $16825.00
+correctness: EXACT — 6 lines posted, debits $16825.00 = credits $16825.00, every line matching the close schedule
+wall-clock: 27.8s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
+
+Note: fixture data is ASCII-only by design — pixel typing is keyboard-layout-bound
+and non-ASCII characters do not survive (discovered live, logged as issue F9).
