@@ -35,6 +35,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Signed-in sessions](signed-in-sessions/) | Signs in once, then fans work out to isolated machines that inherit the session — no second login, no credentials in workers | ~5 |
 | [Healthcare claims reconciliation](healthcare-claims-reconciliation/) | Signs into a payer portal once, exports the portable auth state, destroys the machine — a fresh machine reconciles claims and downloads EOBs with zero re-login | ~5 |
 | [Insurance multi-carrier submission](insurance-multi-carrier-submission/) | Submits one application to three carrier portals in parallel — quotes compared, binding parked behind native approval until a broker resolves it | ~5 |
+| [AI answer visibility monitoring](ai-answer-visibility-monitoring/) | Queries a JS-gated answer engine through a real browser — citations extracted, brand share-of-voice verified exactly | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 
 Each guide directory contains the guide itself (README), complete

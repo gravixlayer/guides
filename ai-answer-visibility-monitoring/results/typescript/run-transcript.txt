@@ -1,0 +1,16 @@
+$ npm start
+
+one machine — answer-engine fixture, one real browser…
+control (plain HTTP client): sees only the shell — content is JS-gated, as in production
+asking questions through the browser…
+  "best cloud sandbox for ai agents…" — 3 citations, brand cited
+  "how do browser agents handle logins…" — 3 citations, brand cited
+  "alternatives to manual invoice collectio…" — 2 citations, brand absent
+
+ai answer visibility monitoring — share of voice inside AI answers
+queries: 3 · citations extracted: 3, 3, 2 per query
+brand visibility: northbeam-cloud.example cited in 2/3 answers — share of voice 66.7%
+correctness vs engine truth: EXACT MATCH
+wall-clock: 7.2s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
