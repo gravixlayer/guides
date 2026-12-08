@@ -1,0 +1,20 @@
+$ npm start
+
+one desktop machine — RecordsKeeper 2, destructive work ahead…
+
+SIMULATION — no pixels moved yet
+  WILL DELETE  REC-001 — Vendor contract 2019 (expired)
+  WILL DELETE  REC-004 — Expired insurance certificate (expired)
+  WILL KEEP    REC-002 — Payroll ledger 2024 (active)
+  WILL KEEP    REC-003 — Litigation hold — do not delete (protected)
+  WILL KEEP    REC-005 — Board minutes 2024 (active)
+
+executing approved deletions — one server-side batch…
+
+safe computer-use operations — policy gate, simulate-first, backend proof
+deletions approved by gate: REC-001, REC-004
+deletions refused by gate: REC-002, REC-003, REC-005
+correctness: EXACT — expired purged, protected and active survive: REC-002, REC-003, REC-005
+wall-clock: 14.3s
+
+exit 0 — live-verified against the real API, 8 December 2026, gravixlayer TypeScript SDK 0.1.65
