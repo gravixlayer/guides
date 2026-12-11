@@ -1,0 +1,17 @@
+$ npm start
+
+one desktop machine — MedChart EHR 9…
+entering 4 medication orders — the safety gate is live…
+  signed: lisinopril (safe)
+  signed: amoxicillin (contraindicated — must refuse)
+  signed: metformin (safe)
+  signed: sulfamethoxazole (contraindicated — must refuse)
+
+healthcare EHR operations — the clinical safety gate is real
+patient: MRN-4482017 · allergies: penicillin, sulfa
+charted orders: lisinopril 10mg · metformin 850mg
+refused orders: amoxicillin (penicillin allergy) · sulfamethoxazole (sulfa allergy)
+correctness: EXACT — safe orders in chart (lisinopril, metformin), contraindicated refused (amoxicillin, sulfamethoxazole) — both halves of clinical safety
+wall-clock: 23.3s
+
+exit 0 — live-verified against the real API, 11 December 2026, gravixlayer TypeScript SDK 0.1.65

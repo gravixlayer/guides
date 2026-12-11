@@ -61,6 +61,8 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Parallel desktop operations](parallel-desktop-operations/) | Prepare once, fork mid-workflow ×3 — 9/9 exact, fork 2.6s vs cold 15.5s | ~5 |
 | [Loan origination processing](loan-origination-processing/) | LOS entry, real DTI underwriting — 43% boundary exact | ~5 |
 | [Insurance claims adjudication](insurance-claims-adjudication/) | Examiner-side chain: deductible then cap — boundaries exact | ~5 |
+| [Healthcare EHR operations](healthcare-ehr-operations/) | Medication orders — contraindication gate real, both halves exact | ~5 |
+| [Expense report processing](expense-report-processing/) | Itemized browser entry, GL validation — threshold routing exact | ~5 |
 | [Supply chain carrier tracking](supply-chain-carrier-tracking/) | Batch shipment lookups across carrier portals — statuses normalized into one vocabulary, exceptions escalated | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 

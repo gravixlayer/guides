@@ -1,0 +1,17 @@
+$ npm start
+
+one sandboxed machine — the expense portal and the batch…
+submitting 3 itemized reports — multi-line forms, GL validation…
+  accepted: EXP-3301 (2 lines)
+  accepted: EXP-3302 (3 lines)
+  accepted: EXP-3303 (1 lines)
+
+expense report processing — itemized entry, GL validation, threshold routing
+  EXP-3301: total $498.70 — auto-approved
+  EXP-3302: total $1220.05 — manager-review
+  EXP-3303: total $999.99 — auto-approved
+threshold: under $1,000 auto-approved · at or over goes to manager review
+correctness: EXACT — 3/3 reports: totals and threshold routing match, boundary included
+wall-clock: 10.5s
+
+exit 0 — live-verified against the real API, 11 December 2026, gravixlayer TypeScript SDK 0.1.65
