@@ -1,0 +1,40 @@
+{
+  "docs": [
+    {
+      "id": "doc-meridian",
+      "title": "Meridian Freight company profile",
+      "text": "Meridian Freight is a regional carrier operating 240 tractors across the midwest. In 2024 Meridian acquired Blueport Logistics, a cold-chain specialist.",
+      "refs": [
+        "doc-blueport"
+      ]
+    },
+    {
+      "id": "doc-blueport",
+      "title": "Blueport Logistics overview",
+      "text": "Blueport Logistics ran 45 refrigerated trailers before its acquisition. Blueport's largest contract was cold-chain distribution for Harrow Foods, representing 60 percent of revenue.",
+      "refs": [
+        "doc-harrow"
+      ]
+    },
+    {
+      "id": "doc-harrow",
+      "title": "Harrow Foods profile",
+      "text": "Harrow Foods is a frozen-produce supplier. Harrow's distribution contracts specify a maximum transit temperature of minus 18 celsius, audited quarterly.",
+      "refs": []
+    },
+    {
+      "id": "doc-coldchain",
+      "title": "Cold-chain compliance primer",
+      "text": "Cold-chain compliance for frozen produce requires continuous temperature logging. Auditors accept intervals of at most 15 minutes between readings.",
+      "refs": []
+    },
+    {
+      "id": "doc-market",
+      "title": "Regional carrier market",
+      "text": "The midwest regional carrier market consolidated heavily in 2024. Revenue concentration risk is the leading underwriting concern for acquired carriers.",
+      "refs": [
+        "doc-meridian"
+      ]
+    }
+  ]
+}
