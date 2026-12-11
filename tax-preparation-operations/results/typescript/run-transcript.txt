@@ -1,0 +1,17 @@
+$ npm start
+
+one desktop machine — LedgerPro Tax 2026…
+preparing 3 returns — pixel entry, real computation…
+  computed: TP-10231
+  computed: TP-10232
+  computed: TP-10233
+
+tax preparation operations — through the screen, the only way in
+  TP-10231: income $88892.00 · tax $14470.24 · due $270.24
+  TP-10232: income $45288.00 · tax $5171.16 · due $71.16
+  TP-10233: income $170060.00 · tax $33661.40 · due $161.40
+the CPA review gate is preserved — software computes, the accountant signs
+correctness: EXACT — 3/3 returns: income, progressive-bracket tax, and balance all match the independent computation
+wall-clock: 21.0s
+
+exit 0 — live-verified against the real API, 11 December 2026, gravixlayer TypeScript SDK 0.1.65
