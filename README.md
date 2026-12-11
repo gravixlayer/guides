@@ -57,6 +57,7 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Prior authorization processing](prior-authorization-processing/) | EHR export → payer console entry, real validation — auth exact in payer log | ~5 |
 | [Cross-application office workflows](cross-application-office-workflows/) | Hours out of the tracker, invoices in the writer — totals exact | ~5 |
 | [Tax preparation operations](tax-preparation-operations/) | Desktop tax software, real bracket computation — every return exact | ~5 |
+| [Mainframe terminal operations](mainframe-terminal-operations/) | 3270 green screen — positional keyboard entry, batch total exact | ~5 |
 | [Supply chain carrier tracking](supply-chain-carrier-tracking/) | Batch shipment lookups across carrier portals — statuses normalized into one vocabulary, exceptions escalated | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 

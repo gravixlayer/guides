@@ -1,0 +1,16 @@
+$ npm start
+
+one desktop machine — the 3270 policy terminal…
+entering 4 policies — transaction-driven, positional, keyboard-only…
+  committed: PL-77341 — Harrow Manufacturing
+  committed: PL-77342 — Baltic Retail Group
+  committed: PL-77343 — Cobalt Health Partners
+  committed: PL-77344 — Delta Freight Lines
+
+mainframe terminal operations — the green screen is the only interface
+navigation: PENT transaction per policy · Tab field-to-field · Enter commits
+batch: 4 policies · expected total $60220.75
+correctness: EXACT — 4/4 policies committed positionally, batch total $60220.75
+wall-clock: 21.0s
+
+exit 0 — live-verified against the real API, 11 December 2026, gravixlayer TypeScript SDK 0.1.65
