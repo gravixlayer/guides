@@ -1,0 +1,19 @@
+$ npm start
+
+one desktop machine — ClaimDesk Examiner 5…
+adjudicating 4 claims — pixel entry, real chain…
+  adjudicated: CLM-90011
+  adjudicated: CLM-90012
+  adjudicated: CLM-90013
+  adjudicated: CLM-90014
+
+insurance claims adjudication — examiner-side platform work, exact
+  CLM-90011: approved — payment $17500.00
+  CLM-90012: denied — payment $0.00
+  CLM-90013: partial — payment $200000.00
+  CLM-90014: denied — payment $0.00
+chain: deductible first, cap second — denial at or below the deductible
+correctness: EXACT — 4/4 claims: outcomes and payments match the independent adjudication, boundaries included
+wall-clock: 23.6s
+
+exit 0 — live-verified against the real API, 11 December 2026, gravixlayer TypeScript SDK 0.1.65

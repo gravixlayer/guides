@@ -37,6 +37,17 @@ try {
   // the parent discovers anchors once — every fork inherits them
   const parentAnchors = (await shOn(parent, "cat /tmp/forkdemo/anchors.json")).stdout.trim();
   if (!parentAnchors) throw new Error("parent preparation incomplete — no anchors");
+
+  // CONTROL: one order in the parent — the same workload, never forked.
+  // If this lands and forks fail, the differentiator is the forked session itself.
+  {
+    const anchors = JSON.parse(parentAnchors);
+    await desktop.act(parent.runtimeId, { actions: orderEntryActions(anchors, { order_id: "ORD-CTRL", customer: "Control Co", sku: "SKU-C", quantity: "1" }), settleMs: 400, timeoutMs: 20000 });
+    await sleep(600);
+    const ctrl = (await shOn(parent, "cat /tmp/forkdemo/entries.jsonl 2>/dev/null")).stdout.trim();
+    console.log(`  control: parent entry landed ${ctrl.split("\n").filter(Boolean).length} record(s)`);
+    await shOn(parent, "rm -f /tmp/forkdemo/entries.jsonl");
+  }
   const coldSeconds = (Date.now() - coldStart) / 1000;
   console.log(`prepared in ${coldSeconds.toFixed(1)}s — app running, anchors discovered`);
 
@@ -60,7 +71,11 @@ try {
       if (marker !== "yes" || !anchorsRaw) throw new Error(`fork ${i}: inheritance broken — marker=${marker} anchors=${!!anchorsRaw}`);
       const readyAt = Date.now();
 
-      const anchors = JSON.parse(anchorsRaw);
+      // read the CURRENT anchors — the forked app republishes continuously
+      // because geometry is machine-local; the fork-time file is stale
+      await sleep(1500);
+      const freshRaw = (await shOn(child, "cat /tmp/forkdemo/anchors.json 2>/dev/null")).stdout.trim();
+      const anchors = JSON.parse(freshRaw || anchorsRaw);
       // window activation — production RPA's first rule. The forked window is
       // present but unfocused; click-to-focus would consume the first click.
       const winsResult = await desktop.windows(childId);
@@ -73,7 +88,7 @@ try {
       const slice = slices()[i];
       for (const order of slice) {
         try {
-          await desktop.act(childId, { actions: orderEntryActions(anchors, order), settleMs: 400, timeoutMs: 20000 });
+          await desktop.act(childId, { actions: orderEntryActions(anchors, order), settleMs: 1200, timeoutMs: 30000 });
         } catch (err) {
           console.log(`  fork ${i}: act error on ${order.order_id}: ${String(err).slice(0, 120)}`);
         }

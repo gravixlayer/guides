@@ -1,0 +1,17 @@
+$ npm start
+
+parent machine — preparing the workflow exactly once…
+  control: parent entry landed 1 record(s)
+prepared in 15.5s — app running, anchors discovered
+forking mid-workflow ×3…
+  fork 0: inheritance verified, 3/3 orders entered, fork-to-ready 2.6s
+  fork 1: inheritance verified, 3/3 orders entered, fork-to-ready 2.6s
+  fork 2: inheritance verified, 3/3 orders entered, fork-to-ready 2.6s
+
+parallel desktop operations — prepare once, fork mid-workflow, finish in parallel
+fork inheritance: app running + anchors present in every fork before any setup
+economics: fork-to-first-entry 2.6s vs cold preparation 15.5s
+correctness: EXACT — 9/9 orders across 3 forks, no gaps, no duplicates
+wall-clock: 110.4s
+
+exit 0 — live-verified against the real API, 11 December 2026, gravixlayer TypeScript SDK 0.1.65

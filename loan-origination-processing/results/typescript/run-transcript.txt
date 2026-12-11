@@ -1,0 +1,17 @@
+$ npm start
+
+one desktop machine — LoanDesk LOS 7…
+submitting 3 applications — pixel entry, real underwriting…
+  submitted: LN-55201 — R. Calloway
+  submitted: LN-55202 — S. Delacroix
+  submitted: LN-55203 — M. Ferreira
+
+loan origination processing — through the screen, the only way in
+  LN-55201 — R. Calloway: dti 30.0% · eligible
+  LN-55202 — S. Delacroix: dti 54.83% · refer
+  LN-55203 — M. Ferreira: dti 43.0% · eligible
+threshold: 43% qualified-mortgage rule — real underwriting logic
+correctness: EXACT — 3/3 applications: DTI and threshold decisions match the independent computation
+wall-clock: 22.2s
+
+exit 0 — live-verified against the real API, 11 December 2026, gravixlayer TypeScript SDK 0.1.65

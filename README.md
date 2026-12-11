@@ -58,6 +58,9 @@ Get an API key at [app.gravixlayer.ai](https://app.gravixlayer.ai).
 | [Cross-application office workflows](cross-application-office-workflows/) | Hours out of the tracker, invoices in the writer — totals exact | ~5 |
 | [Tax preparation operations](tax-preparation-operations/) | Desktop tax software, real bracket computation — every return exact | ~5 |
 | [Mainframe terminal operations](mainframe-terminal-operations/) | 3270 green screen — positional keyboard entry, batch total exact | ~5 |
+| [Parallel desktop operations](parallel-desktop-operations/) | Prepare once, fork mid-workflow ×3 — 9/9 exact, fork 2.6s vs cold 15.5s | ~5 |
+| [Loan origination processing](loan-origination-processing/) | LOS entry, real DTI underwriting — 43% boundary exact | ~5 |
+| [Insurance claims adjudication](insurance-claims-adjudication/) | Examiner-side chain: deductible then cap — boundaries exact | ~5 |
 | [Supply chain carrier tracking](supply-chain-carrier-tracking/) | Batch shipment lookups across carrier portals — statuses normalized into one vocabulary, exceptions escalated | ~5 |
 | [Legacy desktop automation](legacy-desktop-automation/) | Drives a desktop application with real mouse and keyboard input — the proof chain runs end-to-end inside one machine | ~10 |
 

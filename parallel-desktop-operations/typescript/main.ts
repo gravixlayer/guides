@@ -5,8 +5,10 @@
  * The production shape: a desktop workflow is prepared exactly once — the
  * application launched, the data staged, the widget anchors discovered —
  * and then the machine itself is forked. Every fork inherits the open
- * application, the staged data, and the anchors: zero re-launch cost, zero
- * re-discovery cost, zero cold start. Each fork completes a disjoint slice
+ * application and the staged data: zero re-launch cost, zero cold start.
+ * Widget geometry is machine-local — windows are relaid out per machine —
+ * so the application republishes its anchors continuously, exactly like a
+ * production accessibility service. Each fork completes a disjoint slice
  * of the remaining work through pixel interaction, and the union is exact.
  *
  * This is the shape no competitor can copy: everyone else pays full machine
@@ -72,8 +74,11 @@ def report():
     open("/tmp/forkdemo/anchors.json", "w").write(json.dumps(info))
     # inheritance marker: proof the app was already running at fork time
     open("/tmp/forkdemo/app_was_running", "w").write("yes")
+    # geometry is machine-local — republish continuously, like a real
+    # accessibility service, so a forked instance reports ITS machine's truth
+    root.after(1000, report)
 
-root.after(2000, report)
+root.after(1500, report)
 root.mainloop()
 `;
 
