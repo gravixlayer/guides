@@ -80,7 +80,7 @@ func (s *sdkMachine) browserDownloads(browserID, waitName string, timeoutMs int)
 	}
 	out := make([]downloadEntry, 0, len(entries))
 	for _, e := range entries {
-		out = append(out, downloadEntry{Filename: e.Filename, State: e.State, Bytes: e.Bytes})
+		out = append(out, downloadEntry{Filename: e.Filename, Path: e.Path, State: e.State, Bytes: e.Bytes})
 	}
 	return out, nil
 }
@@ -113,6 +113,7 @@ type cmdResult struct {
 
 type downloadEntry struct {
 	Filename string `json:"filename"`
+	Path     string `json:"path"`
 	State    string `json:"state"`
 	Bytes    int64  `json:"bytes"`
 }
