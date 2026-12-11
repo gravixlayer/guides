@@ -142,9 +142,11 @@ def bind_with_approval(machine, carrier, shared):
             pass
 
 
-def run_binding(machine, carrier):
+def run_binding(gx, machine, carrier):
     """Bind with a live broker: the binding flow parks inside approval_request
-    while a concurrent broker streams events and resolves the approval."""
+    while a concurrent broker streams events and resolves the approval.
+    The broker runs through its own client — the production shape, where the
+    broker is a different actor entirely."""
     shared = {}
     outcome = {}
 
@@ -162,18 +164,30 @@ def run_binding(machine, carrier):
             outcome["error"] = RuntimeError("binding browser never opened")
             return
         browser_id = shared["browser_id"]
+        # the broker connects through its own client and the unbound resource —
+        # the events iterator ends when each long-poll page ends, so the correct
+        # consumption is a chaining loop. The stream mixes string keep-alives
+        # with event dicts — non-dict entries are not events.
         try:
-            for ev in machine.browser.events(browser_id):
-                detail = {}
-                if isinstance(ev, dict):
+            from gravixlayer import GravixLayer
+            broker_gx = GravixLayer(timeout=180.0)
+            browser_api = broker_gx.runtime.browser
+            runtime_id = machine.runtime_id if hasattr(machine, "runtime_id") else machine.runtimeId
+            since = 0
+            while time.time() < deadline:
+                if "bound" in outcome or "error" in outcome:
+                    return
+                for ev in browser_api.events(runtime_id, browser_id, since=since, wait_ms=25000):
+                    if not isinstance(ev, dict):
+                        continue
+                    if ev.get("seq"):
+                        since = ev["seq"]
                     detail = (ev.get("data") or {}).get("detail") or ev.get("detail") or {}
-                if detail.get("approval_id"):
-                    machine.browser.approval_resolve(browser_id, detail["approval_id"], True)
-                    print(f"  broker approved binding ({detail['approval_id']})")
-                    return
-                if time.time() > deadline:
-                    outcome["error"] = RuntimeError("broker never saw the approval request")
-                    return
+                    if isinstance(detail, dict) and detail.get("approval_id"):
+                        browser_api.approval_resolve(runtime_id, browser_id, detail["approval_id"], True)
+                        print(f"  broker approved binding ({detail['approval_id']})")
+                        return
+            outcome["error"] = RuntimeError("broker never saw the approval request")
         except Exception as exc:
             # the stream ends when the browser closes — if binding finished, that is fine
             if "bound" not in outcome:
@@ -203,7 +217,9 @@ def main():
         sys.exit(1)
 
     from gravixlayer import GravixLayer
-    gx = GravixLayer()
+    # the client timeout must exceed the longest intentional park: binding
+    # approval waits up to 120s for the broker by design
+    gx = GravixLayer(timeout=180.0)
     started = time.time()
 
     carriers = list(CARRIERS.keys())
@@ -244,7 +260,7 @@ def main():
         best = min(carriers, key=lambda c: quotes[c])
         best_machine = machines[carriers.index(best)]
         print(f"best quote: {best} at ${quotes[best]} — binding waits on broker approval…")
-        bound = run_binding(best_machine, best)
+        bound = run_binding(gx, best_machine, best)
 
         correct = verdict(quotes, best, bound)
         wall = time.time() - started
