@@ -78,3 +78,25 @@ func TestAppSourceEmbeds(t *testing.T) {
 		t.Fatal("fixture must embed the contraindication logic")
 	}
 }
+
+func TestPatientSeedCarriesAllergies(t *testing.T) {
+	// the seed is the clinical safety input: without allergies in the chart,
+	// the gate has nothing to fire on and the proof shape breaks
+	seed, err := patientSeed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(seed, "penicillin") || !strings.Contains(seed, "sulfa") {
+		t.Fatalf("allergies must seed the chart: %s", seed)
+	}
+}
+
+func TestRefusedOrdersMatchAllergies(t *testing.T) {
+	// amoxicillin is a penicillin-class drug; sulfamethoxazole is sulfa —
+	// the two refused orders are exactly the two allergy classes
+	for _, o := range orders {
+		if o.Expect == "refused" && o.Medication != "amoxicillin" && o.Medication != "sulfamethoxazole" {
+			t.Fatalf("refusal must be allergy-driven: %s", o.Medication)
+		}
+	}
+}

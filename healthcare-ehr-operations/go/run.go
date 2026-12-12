@@ -33,6 +33,15 @@ func runMain() int {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 1
 	}
+	seed, err := patientSeed()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		return 1
+	}
+	if err := m.writeFile("/tmp/ehr/patient.json", seed); err != nil {
+		fmt.Fprintf(os.Stderr, "error: write patient seed: %v\n", err)
+		return 1
+	}
 	if err := m.writeFile("/tmp/ehr/app.py", appSource); err != nil {
 		fmt.Fprintf(os.Stderr, "error: write app: %v\n", err)
 		return 1

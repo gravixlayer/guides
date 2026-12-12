@@ -30,6 +30,19 @@ var orders = []order{
 	{Medication: "sulfamethoxazole", DoseMg: "400", Frequency: "bid", Prescriber: "Dr. A. Reyes", Expect: "refused"},
 }
 
+// patient — the chart subject: penicillin and sulfa allergies drive the
+// contraindication gate (amoxicillin is a penicillin, sulfamethoxazole a sulfa).
+var patient = map[string]any{
+	"mrn":       "MRN-4482017",
+	"name":      "E. Vasquez",
+	"allergies": []string{"penicillin", "sulfa"},
+}
+
+func patientSeed() (string, error) {
+	raw, err := json.Marshal(patient)
+	return string(raw), err
+}
+
 var fields = []string{"medication", "dose_mg", "frequency", "prescriber"}
 
 type machine interface {
