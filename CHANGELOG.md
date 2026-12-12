@@ -6,6 +6,28 @@ All notable changes to these guides are documented here. Format follows
 ## [Unreleased]
 
 ### Added
+- Go SDK plane complete for the entire real-world-usecase expansion estate:
+  all 30 program guides (14 desktop, 11 browser, 5 sandbox) now carry Go
+  implementations with unit tests, go vet clean, and live exit-0 verification
+  against the real API — matching TypeScript and Python. The expansion estate
+  is now tri-language end to end, with per-language verified-run transcripts
+  under `results/<language>/` for every guide (Rule 12 parity complete).
+- compliance-evidence-capture: Python implementation (previously missing —
+  the directory contained TypeScript sources), live-verified EXACT.
+- Go desktop ports use `//go:embed` for fixtures, eliminating the
+  missing-fixture defect class at compile time.
+
+### Fixed
+- healthcare-ehr-operations Go port: writes the patient.json seed before app
+  startup — the omission caused complete app failure (found by live probe).
+- Desktop Go ports: anchors.json read now uses bounded polling (24 x 500ms)
+  instead of a fixed sleep — fixes the app-startup race on cold machines.
+- Removed dead code in desktop-application-testing and an import-retention
+  hack in embedded-browser-agents (found in code review).
+- Purged accidentally committed compiled binaries; .gitignore guards placed.
+
+
+### Added
 - Ten new real-world-usecase guides, each tri-language (TypeScript, Python,
   Go) with unit tests and live API verification: coding-agent-fleet,
   benchmark-sweeps, data-analysis-agent, rl-training-environments,
