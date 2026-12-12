@@ -1,0 +1,13 @@
+one desktop machine — LedgerPro Tax 2026…
+executing — server-side act batches…
+  done: TP-10231
+  done: TP-10232
+  done: TP-10233
+
+tax preparation operations — through the screen, the only way in
+  TP-10231: income $88892.00 · tax $14470.24 · due $270.24
+  TP-10232: income $45288.00 · tax $5196.06 · due $96.06
+  TP-10233: income $170060.00 · tax $33661.40 · due $161.40
+correctness: EXACT — 3/3 returns: income, progressive-bracket tax, balance all match the independent computation
+wall-clock: 21.2s
+py-exit: 0

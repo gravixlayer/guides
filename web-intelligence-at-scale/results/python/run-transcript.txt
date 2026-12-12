@@ -1,0 +1,10 @@
+one machine — the miniature web fixture, browsers for parallel crawl…
+crawling 12 sites across 4 parallel browsers…
+
+web intelligence at scale — rendered-web extraction, exact verification
+sites crawled: 12 — fingerprints from rendered markup, not raw HTML
+market segments: react 4 · php-legacy 4 · jquery 4 · static 1
+dominant stack: react
+correctness vs fixture truth: EXACT MATCH
+wall-clock: 17.6s
+py-exit: 0

@@ -1,0 +1,10 @@
+3 concurrent coding-agent tasks — one sandbox each…
+
+coding agents as a service — concurrent tasks, isolated sandboxes, verified artifacts
+concurrent tasks: 3 — each in its own sandbox
+  fizzbuzz: fizzbuzz.py (5 lines) · self-test passed
+  stats: stats.py (4 lines) · self-test passed
+  slugify: slugify.py (3 lines) · self-test passed
+correctness: EXACT — every artifact correct, every self-test passed
+wall-clock: 0.3s
+py-exit: 0

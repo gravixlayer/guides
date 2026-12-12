@@ -1,0 +1,13 @@
+one desktop machine…
+executing — server-side act batches…
+  done: oct depreciation
+  done: oct depreciation
+  done: month-end accrual
+  done: month-end accrual
+  done: oct amortization
+  done: oct amortization
+
+financial close reconciliation — the close balances, exact to the cent
+correctness: EXACT — 6 lines, debits 16825.0 = credits 16825.0, the close balances
+wall-clock: 25.2s
+py-exit: 0

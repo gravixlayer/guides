@@ -1,0 +1,10 @@
+one desktop machine — the no-API platform…
+entering 3 claims — pixel interaction only…
+  entered: CLM-1001 — MERIDIAN HEALTH
+  entered: CLM-1002 — BLUEPORT CLINIC
+  entered: CLM-1003 — HARROW MEDICAL
+
+no-api platform data entry — pixel interaction, backend truth
+correctness: EXACT — every record pixel-entered and backend-verified
+wall-clock: 19.6s
+py-exit: 0

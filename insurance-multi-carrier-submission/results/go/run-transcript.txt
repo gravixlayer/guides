@@ -1,0 +1,15 @@
+preparing three carrier workers — one machine each, in parallel…
+submitting one application to three carriers — parallel…
+  meridian: $54432
+  cascade: $52380
+  heartland: $60500
+best quote: cascade at $52380 — binding waits on broker approval…
+  broker approved binding (a1)
+
+insurance multi-carrier submission — parallel quotes, approved binding
+quotes: meridian $54432 · cascade $52380 · heartland $60500
+best: cascade at $52380 — spread $8120 across carriers
+bound after approval: CASCADE-POL-52380 at $52380
+correctness vs fixture truth: EXACT MATCH
+wall-clock: 12.8s
+go-exit: 0

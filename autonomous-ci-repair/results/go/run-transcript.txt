@@ -1,0 +1,10 @@
+one sandbox — failing repo, repair loop inside…
+running the repair loop…
+
+autonomous ci repair — red in, green out, minimal fix
+baseline: suite red as shipped — the failure is real
+diagnosis: boundary-inversion · fix applied: true · iterations: 2
+after repair: 5 tests green
+correctness: VERIFIED — one minimal fix, full suite green
+wall-clock: 0.7s
+go-exit: 0

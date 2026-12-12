@@ -1,0 +1,11 @@
+one desktop machine — MedChart EHR 9…
+entering 4 medication orders — the safety gate is live…
+  signed: lisinopril
+  signed: amoxicillin
+  signed: metformin
+  signed: sulfamethoxazole
+
+healthcare EHR operations — the clinical safety gate is real
+correctness: EXACT — safe orders in chart (lisinopril, metformin), contraindicated refused (amoxicillin, sulfamethoxazole)
+wall-clock: 23.7s
+py-exit: 0

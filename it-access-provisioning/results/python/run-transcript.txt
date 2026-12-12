@@ -1,0 +1,20 @@
+one machine — three admin console fixtures…
+baseline: probing employee access before offboarding…
+  teamchat: access active
+  crmplus: access active
+  legacyhr: access active
+deprovisioning across all consoles — parallel…
+verifying: probing employee access after offboarding…
+  teamchat: denied
+  crmplus: denied
+  legacyhr: denied
+
+it access provisioning — deprovisioning proven by denied access, not absence
+baseline (before): employee login worked in all three consoles
+  teamchat: deleted
+  crmplus: deleted
+  legacyhr: disabled
+after: employee login denied in all three — access truly revoked
+correctness: VERIFIED — the only proof that matters: denied logins
+wall-clock: 20.2s
+py-exit: 0

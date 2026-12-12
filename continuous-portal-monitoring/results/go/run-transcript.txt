@@ -1,0 +1,19 @@
+one machine — portal fixture, monitor session, control session…
+signing in the monitor — once, for the whole watch…
+signing in the control — it goes idle immediately…
+watching for 78s at 6s cadence — portal expires idle sessions at 20s…
+
+continuous portal monitoring — one session, every transition, zero re-logins
+watch window: 78s at 6s cadence — session idle-expiry 20s
+  17s: SHP-101 → linehaul
+  37s: SHP-102 → customs cleared
+  43s: SHP-101 → at hub
+  69s: SHP-101 → delivered
+  75s: SHP-102 → out for delivery
+SHP-101 transitions captured: 3
+continuity: 0 unauthorized lapses, 0 re-logins
+control (idle session): died as designed — expiry is real
+the cadence was the keep-alive — no separate heartbeat needed
+correctness: VERIFIED — continuous monitoring with zero lapses
+wall-clock: 91.5s
+go-exit: 0

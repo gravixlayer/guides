@@ -1,0 +1,21 @@
+one machine — the miniature web, four parallel crawl lanes…
+crawling 12 sites across 4 lanes…
+
+web intelligence at scale — rendered extraction across a miniature web
+sites crawled: 12 — rendered DOM only, never the shell
+  alpha-logistics.example: react
+  bravo-retail.example: jquery
+  charlie-fintech.example: react
+  delta-health.example: php-legacy
+  echo-manufacturing.example: php-legacy+jquery
+  foxtrot-saas.example: react
+  golf-education.example: php-legacy
+  hotel-energy.example: static
+  india-media.example: jquery
+  juliet-insurance.example: php-legacy
+  kilo-automotive.example: react
+  lima-realestate.example: jquery
+segments: react 4 · php-legacy 4 · jquery 4 · static 1 — dominant react
+correctness vs fixture truth: EXACT MATCH
+wall-clock: 16.7s
+go-exit: 0

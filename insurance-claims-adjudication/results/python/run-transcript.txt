@@ -1,0 +1,15 @@
+one desktop machine — ClaimDesk Examiner 5…
+executing — server-side act batches…
+  done: CLM-90011
+  done: CLM-90012
+  done: CLM-90013
+  done: CLM-90014
+
+insurance claims adjudication — examiner-side platform work, exact
+  CLM-90011: approved — payment $17500.00
+  CLM-90012: denied — payment $0.00
+  CLM-90013: partial — payment $200000.00
+  CLM-90014: denied — payment $0.00
+correctness: EXACT — 4/4 claims: outcomes and payments match the independent adjudication, boundaries included
+wall-clock: 23.7s
+py-exit: 0

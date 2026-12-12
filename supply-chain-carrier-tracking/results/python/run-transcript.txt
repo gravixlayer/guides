@@ -1,0 +1,15 @@
+one machine — three carrier portal fixtures…
+tracking six shipments across three carriers — parallel lanes…
+
+supply chain carrier tracking — batch lookup, one vocabulary, exceptions escalated
+shipments tracked: 6 across 3 carriers
+  BR-3320 (blueroad): "Picked up â€” en route" → in_transit
+  BR-3455 (blueroad): "DELIVERY APPT REQUIRED" → exception
+  FL-8842 (fastline): "IN TRANSIT - LINEHAUL" → in_transit
+  FL-9107 (fastline): "OUT FOR DELIVERY" → out_for_delivery
+  SL-7781 (summit): "At destination terminal" → at_terminal
+  SL-7802 (summit): "EXCEPTION: consignee unavailable" → exception
+exceptions needing humans: BR-3455, SL-7802
+correctness vs fixture truth: EXACT MATCH
+wall-clock: 16.7s
+py-exit: 0

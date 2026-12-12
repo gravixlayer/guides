@@ -1,0 +1,12 @@
+one desktop machine — the tracker and the invoice writer…
+invoking the tracker export — pixels only…
+  exported 3 rows — entering invoices…
+  entered: A. Whitfield · Meridian Bank · 12.5h
+  entered: J. Okafor · Meridian Bank · 8h
+  entered: A. Whitfield · Cypress Health · 6.25h
+
+cross-application office workflows — hours out of the tracker, invoices in the writer
+grand total: $4575.00 across 3 invoices
+correctness: EXACT — 3 invoices, amounts 2250.0 + 1200.0 + 1125.0 = $4575.00
+wall-clock: 21.8s
+py-exit: 0

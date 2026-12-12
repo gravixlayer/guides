@@ -1,0 +1,10 @@
+spinning up 3 embedded agent sessions — one machine per user…
+
+embedded browser agents — one machine per user, live view, full isolation
+  maya@example.com: plan growth · seats 12 · mrr 480 — own data only
+  owen@example.com: plan starter · seats 3 · mrr 90 — own data only
+  priya@example.com: plan scale · seats 40 · mrr 2100 — own data only
+live view: minted for 0/3 sessions
+correctness: VERIFIED — every user saw exactly their own data
+wall-clock: 9.1s
+go-exit: 0

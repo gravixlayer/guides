@@ -1,0 +1,20 @@
+one desktop machine — the ERP console…
+entering 12 invoices — one server-side batch each…
+  entered: MOS-2024-1100 — MERIDIAN OFFICE SUPPLY
+  entered: BL-2024-1101 — BLUEPORT LOGISTICS
+  entered: HI-2024-1102 — HARROW INDUSTRIAL
+  entered: MOS-2024-1103 — MERIDIAN OFFICE SUPPLY
+  entered: BL-2024-1104 — BLUEPORT LOGISTICS
+  entered: HI-2024-1105 — HARROW INDUSTRIAL
+  entered: MOS-2024-1106 — MERIDIAN OFFICE SUPPLY
+  entered: BL-2024-1107 — BLUEPORT LOGISTICS
+  entered: HI-2024-1108 — HARROW INDUSTRIAL
+  entered: MOS-2024-1109 — MERIDIAN OFFICE SUPPLY
+  entered: BL-2024-1110 — BLUEPORT LOGISTICS
+  entered: HI-2024-1111 — HARROW INDUSTRIAL
+
+erp data entry at scale — server-side act batches, honest throughput
+correctness: EXACT — 12/12 invoices, total $11,049.10 in the batch register
+wall-clock: 44.3s for 12 invoices
+throughput: 2.6s per invoice
+py-exit: 0

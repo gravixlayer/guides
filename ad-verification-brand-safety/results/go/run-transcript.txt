@@ -1,0 +1,13 @@
+one machine — publisher fixture, one real browser…
+control (curl): clean shell served — evasion reproduced
+
+ad verification & brand safety — what real users actually see
+control (plain HTTP client): served the clean shell — evasion reproduced
+placements materialized in the browser: 3
+  ad-1: northbeam-cloud.example adjacent-to=editorial
+  ad-2: quickloan-24-7.example adjacent-to=editorial
+  ad-3: northbeam-cloud.example adjacent-to=violating-content
+brand safety: northbeam-cloud.example in 2 placements, 1 violation(s) — ad-3
+correctness vs fixture truth: EXACT MATCH
+wall-clock: 6.0s
+go-exit: 0

@@ -1,0 +1,13 @@
+one machine — three admin consoles, parallel deprovisioning…
+baseline: employee login granted everywhere: true
+deprovisioning across all three consoles — parallel…
+
+it access provisioning — deprovisioning proven by denied access
+baseline probe: employee login granted in all consoles before: true
+  teamchat: end state deleted
+  crmplus: end state deleted
+  legacyhr: end state disabled
+post-deprovision probe: access revoked everywhere: true
+correctness: VERIFIED — the employee's own login is denied in all three consoles
+wall-clock: 20.1s
+go-exit: 0

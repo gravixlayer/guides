@@ -1,0 +1,11 @@
+spinning up 3 embedded agent sessions — one machine per user…
+
+embedded browser agents — one machine per user, live view, full isolation
+concurrent users: 3 — each on their own machine
+live-view urls: 3/3 sessions
+  maya@example.com: growth · 12 seats · $480 mrr — correct
+  owen@example.com: starter · 3 seats · $90 mrr — correct
+  priya@example.com: scale · 40 seats · $2100 mrr — correct
+correctness: EXACT — every user saw exactly their own data
+wall-clock: 8.2s
+py-exit: 0

@@ -1,0 +1,22 @@
+parent machine — preparing the workflow exactly once…
+  control: parent entry landed 1 record(s)
+prepared in 15.4s — app running, anchors discovered
+forking mid-workflow ×3…
+  fork 0: after ORD-1001 — store has 1 entries
+  fork 1: after ORD-1004 — store has 1 entries
+  fork 2: after ORD-1007 — store has 1 entries
+  fork 1: after ORD-1005 — store has 2 entries
+  fork 2: after ORD-1008 — store has 2 entries
+  fork 0: after ORD-1002 — store has 2 entries
+  fork 1: after ORD-1006 — store has 3 entries
+  fork 0: after ORD-1003 — store has 3 entries
+  fork 2: after ORD-1009 — store has 3 entries
+  fork 1: inheritance verified, 3/3 orders entered, fork-to-ready 2.2s
+  fork 0: inheritance verified, 3/3 orders entered, fork-to-ready 2.2s
+  fork 2: inheritance verified, 3/3 orders entered, fork-to-ready 2.2s
+
+parallel desktop operations — prepare once, fork mid-workflow, fan out
+fork-to-ready: 2.2s · cold-start equivalent: 15.4s
+correctness: EXACT — 9/9 orders across 3 forks, no gaps, no duplicates
+wall-clock: 110.0s
+go-exit: 0

@@ -1,0 +1,16 @@
+one machine — answer-engine fixture, one real browser…
+control (curl): sees only the shell — content is JS-gated, as in production
+asking questions through the browser…
+  "best cloud sandbox for ai agents" — 3 citations, brand cited
+  "how do browser agents handle logins" — 3 citations, brand cited
+  "alternatives to manual invoice collection" — 2 citations, brand absent
+
+ai answer visibility monitoring — share of voice inside AI answers
+control (plain HTTP client): sees only the shell — content is JS-gated, as in production
+  "best cloud sandbox for ai agents" — 3 citations, brand cited
+  "how do browser agents handle logins" — 3 citations, brand cited
+  "alternatives to manual invoice collection" — 2 citations, brand absent
+share of voice: 2/3 = 0.67
+correctness vs engine truth: EXACT MATCH
+wall-clock: 6.8s
+go-exit: 0

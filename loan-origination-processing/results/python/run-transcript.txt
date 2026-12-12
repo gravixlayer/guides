@@ -1,0 +1,13 @@
+one desktop machine — LoanDesk LOS 7…
+executing — server-side act batches…
+  done: LN-55201
+  done: LN-55202
+  done: LN-55203
+
+loan origination processing — through the screen, the only way in
+  LN-55201 — R. Calloway: dti 30.0% · eligible
+  LN-55202 — S. Delacroix: dti 54.83% · refer
+  LN-55203 — M. Ferreira: dti 43.0% · eligible
+correctness: EXACT — 3/3 applications: DTI and threshold decisions match the independent computation
+wall-clock: 21.3s
+py-exit: 0

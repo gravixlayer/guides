@@ -1,0 +1,10 @@
+one sandbox — heavy preparation, then suspend and resume…
+
+pre-warmed customer environments — prepare once, resume warm
+cold preparation: 2.6s — index build, dependency manifest, app files
+pause → resume: machine suspended and resumed through the platform lifecycle
+resume-to-ready: 496ms — vs 2594ms cold
+warm state: index hash byte-exact across suspension
+correctness: VERIFIED — nothing recomputed, nothing lost
+wall-clock: 3.7s
+go-exit: 0

@@ -1,0 +1,18 @@
+one machine — three vendor portal fixtures, one browser…
+collecting month-end invoices across vendors…
+  paperworks: 2 invoices
+  fleetpro: 1 invoices
+  officenow: 3 invoices
+
+vendor invoice collection — every invoice, every portal, exact totals
+invoices collected: 6 — all as real PDF downloads
+  INV-PW-1041: $312.40 (579 bytes)
+  INV-PW-1042: $88.15 (578 bytes)
+  INV-FP-2210: $1450.00 (580 bytes)
+  INV-ON-556: $204.99 (578 bytes)
+  INV-ON-557: $67.50 (577 bytes)
+  INV-ON-558: $120.00 (578 bytes)
+month-end total: $2243.04 — expected $2243.04
+correctness vs fixture truth: EXACT MATCH
+wall-clock: 14.2s
+py-exit: 0

@@ -1,0 +1,11 @@
+one desktop machine — the EHR ordering screen…
+entering 4 orders — the safety gate decides…
+  entered: lisinopril 10mg daily
+  entered: amoxicillin 500mg tid
+  entered: metformin 850mg bid
+  entered: sulfamethoxazole 400mg bid
+
+healthcare EHR operations — the clinical safety gate is real
+correctness: EXACT — safe orders in chart (lisinopril, metformin), contraindicated refused (amoxicillin, sulfamethoxazole)
+wall-clock: 23.4s
+go-exit: 0

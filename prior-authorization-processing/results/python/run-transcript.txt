@@ -1,0 +1,11 @@
+one desktop machine — the EHR and the payer console…
+invoking the EHR referral export — pixel navigation…
+  exported: PT-448201 · M17.9 · 27447
+entering the payer console — one server-side batch, validation is real…
+
+prior authorization processing — referral out of the EHR, auth out of the payer
+payer-issued auth: AUTH-386FC9D2
+independently computed: AUTH-386FC9D2
+correctness: EXACT — payer-issued AUTH-386FC9D2 matches the independently computed authorization
+wall-clock: 18.1s
+py-exit: 0
