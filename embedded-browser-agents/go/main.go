@@ -9,7 +9,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 )
@@ -226,4 +225,3 @@ func truncate(s string, n int) string {
 	return s[:n]
 }
 
-var _ = strings.TrimSpace

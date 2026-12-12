@@ -1,0 +1,7 @@
+# never commit compiled artifacts — hygiene rule
+*
+!.gitignore
+!*.go
+!*.py
+!go.mod
+!go.sum

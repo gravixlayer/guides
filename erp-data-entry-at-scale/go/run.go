@@ -42,7 +42,7 @@ func runMain() int {
 		return 1
 	}
 
-	anchorsRaw, err := sh(m, "cat /tmp/erp/anchors.json", 15)
+	anchorsRaw, err := sh(m, "for i in $(seq 1 24); do [ -s /tmp/erp/anchors.json ] && break; sleep 0.5; done; cat /tmp/erp/anchors.json", 15)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: read anchors: %v\n", err)
 		return 1
